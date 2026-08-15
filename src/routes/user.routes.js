@@ -84,19 +84,19 @@ router.patch('/me/notifications/read-all', userController.markAllNotificationsRe
 
 router
   .route('/')
-  .get(authorize('admin'), userController.getAllUsers);
+  .get(authorize('admin','super-admin'), userController.getAllUsers);
 
 router
   .route('/:id')
-  .get(authorize('admin'), userController.getUserById)
+  .get(authorize('admin','super-admin'), userController.getUserById)
   .patch(
-    authorize('admin'),
+    authorize('admin','super-admin'),
     validate(adminUpdateUserSchema),
     auditLog('ADMIN_UPDATE_USER'),
     userController.updateUser
   )
   .delete(
-    authorize('admin'),
+    authorize('admin','super-admin'),
     auditLog('ADMIN_DELETE_USER'),
     userController.deleteUser
   );
