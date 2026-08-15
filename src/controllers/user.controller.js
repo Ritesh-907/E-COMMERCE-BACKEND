@@ -290,14 +290,27 @@ exports.deleteUser = asyncHandler(async (req, res) => {
   const user = await User.findById(req.params.id);
   if (!user) throw new AppError('User not found.', 404);
 
-  //  Prevent self-deletion
-  if (req.user._id.toString() === req.params.id) {
-    throw new AppError('You cannot delete your own admin account.', 403);
+  const isSelfDeletion = req.user._id.toString() === req.params.id;
+
+  // 1. Handle Self-Deletion Rules
+  if (isSelfDeletion) {
+    if (user.role === 'admin' || user.role === 'super-admin') {
+      throw new AppError('Admins cannot delete their own accounts. Contact the master admin.', 403);
+    }
+    // Normal users bypass this check and are allowed to delete themselves
   }
 
-  //  Prevent deleting other admins
-  if (user.role === 'admin') {
-    throw new AppError('Admin accounts cannot be deleted through this endpoint.', 403);
+  // 2. Handle Cross-User Deletion Rules (When an Admin/Super Admin is deleting someone else)
+  if (!isSelfDeletion) {
+    // Completely protect Super Admins from everyone
+    if (user.role === 'super-admin') {
+      throw new AppError('Super Admin accounts cannot be deleted.', 403);
+    }
+
+    // Protect Admins from standard Admins (Only Super Admin can delete an Admin)
+    if (user.role === 'admin' && req.user.role !== 'super-admin') {
+      throw new AppError('Only a Super Admin can delete an Admin account.', 403);
+    }
   }
 
   // Delete user's avatar from Cloudinary if managed
@@ -313,9 +326,10 @@ exports.deleteUser = asyncHandler(async (req, res) => {
     user.deleteOne(),
   ]);
 
-  logger.info('User hard-deleted by admin', {
+  logger.info('User hard-deleted', {
     targetUserId: req.params.id,
-    adminId:      req.user._id,
+    deletedBy:    req.user._id,
+    isSelf:       isSelfDeletion
   });
 
   successResponse(res, null, 'User deleted permanently.');
