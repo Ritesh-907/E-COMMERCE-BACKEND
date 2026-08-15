@@ -34,10 +34,7 @@ const DEV_ORIGINS = [
 //     ? PROD_ORIGINS
 //     : [...PROD_ORIGINS, ...DEV_ORIGINS];
 
-const allowedOrigins = [
-  ...DEV_ORIGINS,
-  ...PROD_ORIGINS,
-];
+const allowedOrigins = [...DEV_ORIGINS, ...PROD_ORIGINS];
 
 // ── Origin validator ──────────────────────────────────────────────────────────
 

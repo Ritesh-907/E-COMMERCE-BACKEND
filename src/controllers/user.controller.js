@@ -290,6 +290,16 @@ exports.deleteUser = asyncHandler(async (req, res) => {
   const user = await User.findById(req.params.id);
   if (!user) throw new AppError('User not found.', 404);
 
+  //  Prevent self-deletion
+  if (req.user._id.toString() === req.params.id) {
+    throw new AppError('You cannot delete your own admin account.', 403);
+  }
+
+  //  Prevent deleting other admins
+  if (user.role === 'admin') {
+    throw new AppError('Admin accounts cannot be deleted through this endpoint.', 403);
+  }
+
   // Delete user's avatar from Cloudinary if managed
   if (user.avatar?.public_id) {
     await uploadService.deleteImage(user.avatar.public_id).catch(() => {});
