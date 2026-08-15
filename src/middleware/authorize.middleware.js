@@ -59,7 +59,7 @@ const authorize = (...roles) => (req, res, next) => {
 // These avoid repetitive authorize('admin') calls throughout route files.
 
 /** Permits only admin users */
-const adminOnly = authorize(USER_ROLES.ADMIN);
+const adminOnly = authorize(USER_ROLES.ADMIN,USER_ROLES.SUPERADMIN);
 
 /** Permits admin and seller users */
 const adminOrSeller = authorize(USER_ROLES.ADMIN, USER_ROLES.SELLER);

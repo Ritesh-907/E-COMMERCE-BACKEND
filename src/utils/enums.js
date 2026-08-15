@@ -17,6 +17,7 @@ const USER_ROLES = Object.freeze({
   USER:   'user',
   ADMIN:  'admin',
   SELLER: 'seller',
+  SUPERADMIN: 'super-admin'
 });
 
 // ── Order status ──────────────────────────────────────────────────────────────
