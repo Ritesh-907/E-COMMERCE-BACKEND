@@ -122,6 +122,22 @@ app.use(
 // ── 10. Global rate limiter ───────────────────────────────────────────────────
 // 100 requests per 15 minutes per IP across all /api routes.
 // Tighter authLimiter (10 req / 15 min) is applied inside auth.routes.js.
+app.get('/', (req, res) => {
+  res.send(`
+    <!DOCTYPE html>
+    <html>
+      <head>
+      </head>
+      <body style="
+        background: black;
+        color: white;
+        font-family: Arial, sans-serif;
+      ">
+        <h1>👍</h1>
+      </body>
+    </html>
+  `);
+});
 app.use('/api', generalLimiter);
 
 // ── 11. API routes ────────────────────────────────────────────────────────────
