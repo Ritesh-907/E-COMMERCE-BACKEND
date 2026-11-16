@@ -1,13 +1,26 @@
 'use strict';
 
 /**
- * models/RefreshToken.js — Refresh Token Schema & Model
- * ========================================================
+ * models/RefreshToken.js — Refresh Token & Active Session Model
+ * =============================================================
  * Stores SHA-256 hashes of refresh tokens — NEVER the raw JWT.
+ * Acts as the authoritative session record with device fingerprinting.
  * TTL index auto-deletes expired documents at the DB level.
  */
 
 const mongoose = require('mongoose');
+
+// ── DeviceInfoSchema ──────────────────────────────────────────────────────────
+
+const DeviceInfoSchema = new mongoose.Schema(
+  {
+    browser: { type: String, default: 'Unknown' },
+    os:      { type: String, default: 'Unknown' },
+    device:  { type: String, default: 'Desktop' },
+    type:    { type: String, default: 'desktop' }, // mobile, tablet, desktop
+  },
+  { _id: false }
+);
 
 // ── RefreshTokenSchema ────────────────────────────────────────────────────────
 
@@ -36,9 +49,12 @@ const RefreshTokenSchema = new mongoose.Schema(
       default: false,
     },
 
-    // Audit / device-tracking fields
-    userAgent: { type: String, default: '' },
-    ip:        { type: String, default: '' },
+    // Device fingerprinting & session management
+    deviceId:   { type: String, default: '' },
+    deviceInfo: { type: DeviceInfoSchema, default: () => ({}) },
+    userAgent:  { type: String, default: '' },
+    ip:         { type: String, default: '' },
+    lastActive: { type: Date,   default: Date.now },
   },
   {
     timestamps: true,
@@ -48,14 +64,13 @@ const RefreshTokenSchema = new mongoose.Schema(
 // ── Indexes ───────────────────────────────────────────────────────────────────
 
 // Fast token lookup (used on every token refresh)
-RefreshTokenSchema.index({ token:     1 }, { unique: true });
+RefreshTokenSchema.index({ token: 1 }, { unique: true });
 
-// Fast revocation of all tokens for a user (password change, deactivation)
-RefreshTokenSchema.index({ user:      1 });
-RefreshTokenSchema.index({ user:      1, isRevoked: 1 });
+// Fast revocation & session querying for a user
+RefreshTokenSchema.index({ user: 1, isRevoked: 1, expiresAt: 1 });
+RefreshTokenSchema.index({ user: 1, deviceId: 1 });
 
 // TTL index: MongoDB auto-deletes documents when expiresAt passes.
-// expireAfterSeconds: 0 means "delete at exactly expiresAt" — no additional delay.
 RefreshTokenSchema.index(
   { expiresAt: 1 },
   { expireAfterSeconds: 0 }
@@ -79,7 +94,6 @@ RefreshTokenSchema.statics.findValid = function (tokenHash) {
 
 /**
  * Revoke a single token by its hash (mark isRevoked = true).
- * Does not delete the document — lets cleanup.job handle that.
  *
  * @param  {string} tokenHash
  * @returns {Promise<object>} result of updateOne
@@ -89,8 +103,35 @@ RefreshTokenSchema.statics.revokeToken = function (tokenHash) {
 };
 
 /**
- * Revoke ALL refresh tokens for a user.
- * Called on password change, account deactivation, or admin action.
+ * Revoke a specific session by document ID for a given user.
+ *
+ * @param  {string} sessionId
+ * @param  {string|mongoose.Types.ObjectId} userId
+ * @returns {Promise<object>}
+ */
+RefreshTokenSchema.statics.revokeSessionById = function (sessionId, userId) {
+  return this.updateOne(
+    { _id: sessionId, user: userId },
+    { $set: { isRevoked: true } }
+  );
+};
+
+/**
+ * Revoke all sessions for a user EXCEPT the current session.
+ *
+ * @param  {string|mongoose.Types.ObjectId} userId
+ * @param  {string} currentTokenHash
+ * @returns {Promise<object>}
+ */
+RefreshTokenSchema.statics.revokeOtherSessions = function (userId, currentTokenHash) {
+  return this.updateMany(
+    { user: userId, token: { $ne: currentTokenHash }, isRevoked: false },
+    { $set: { isRevoked: true } }
+  );
+};
+
+/**
+ * Revoke ALL refresh tokens/sessions for a user.
  *
  * @param  {mongoose.Types.ObjectId|string} userId
  * @returns {Promise<object>} result of updateMany

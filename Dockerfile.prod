@@ -1,0 +1,59 @@
+# ==============================================================================
+# Dockerfile.prod — Production Multi-Stage Container Build
+# ==============================================================================
+# Security features:
+#   - Multi-stage build minimizes final image size & attack surface
+#   - dumb-init forwards kernel signals (SIGTERM/SIGINT) for graceful shutdown
+#   - Runs strictly as unprivileged non-root user (node:node)
+#   - Built-in container HEALTHCHECK instruction using /health/live probe
+# ==============================================================================
+
+# ── Stage 1: Dependency Builder ───────────────────────────────────────────────
+FROM node:20-alpine AS dependencies
+
+WORKDIR /app
+
+# Install native dependencies required for build if any
+RUN apk add --no-cache python3 make g++
+
+COPY package*.json ./
+
+# Install only production dependencies
+RUN npm ci --omit=dev && npm cache clean --force
+
+# ── Stage 2: Production Runtime ───────────────────────────────────────────────
+FROM node:20-alpine AS runner
+
+WORKDIR /app
+
+# Install dumb-init for PID 1 signal forwarding and curl for container health check
+RUN apk add --no-cache dumb-init curl
+
+ENV NODE_ENV=production
+ENV PORT=5000
+
+# Create required directories and set non-root permissions
+RUN mkdir -p /app/logs /app/uploads && \
+    chown -R node:node /app
+
+# Copy production node_modules from builder stage
+COPY --from=dependencies --chown=node:node /app/node_modules ./node_modules
+
+# Copy application source code
+COPY --chown=node:node . .
+
+# Set non-root user
+USER node
+
+# Expose HTTP API port
+EXPOSE 5000
+
+# Container healthcheck: pings liveness probe every 30s
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD curl -f http://localhost:5000/health/live || exit 1
+
+# Process supervisor forwards termination signals cleanly
+ENTRYPOINT ["/usr/bin/dumb-init", "--"]
+
+# Launch production server
+CMD ["node", "src/server.js"]

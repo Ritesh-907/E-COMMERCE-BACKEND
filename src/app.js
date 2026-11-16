@@ -34,15 +34,23 @@ const { initPassport }            = require('./config/passport');
 
 // ── Middleware ────────────────────────────────────────────────────────────────
 const { configureSecurityMiddleware } = require('./middleware/security.middleware');
+const requestIdMiddleware             = require('./middleware/requestId.middleware');
+const metricsMiddleware               = require('./middleware/metrics.middleware');
 const httpLogger                      = require('./middleware/logger.middleware');
 const { notFound }                    = require('./middleware/notFound.middleware');
 const { errorHandler }                = require('./middleware/error.middleware');
+
+// ── Controllers for top-level probes ──────────────────────────────────────────
+const healthController                = require('./controllers/health.controller');
 
 // ── Routes ────────────────────────────────────────────────────────────────────
 const apiRoutes = require('./routes/index');
 
 // ── API Docs ──────────────────────────────────────────────────────────────────
 const { setupSwagger } = require('./docs/swagger');
+
+// ── Bull Board UI ─────────────────────────────────────────────────────────────
+const { setupBullBoard } = require('./config/bullBoard');
 
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -89,6 +97,14 @@ app.use(express.urlencoded({ extended: true, limit: '10kb' }));
 // ── 5. Cookie parser ──────────────────────────────────────────────────────────
 // Parses Cookie header into req.cookies. Required for httpOnly refresh tokens.
 app.use(cookieParser(process.env.COOKIE_SECRET));
+
+// ── 5b. Request ID & Correlation ──────────────────────────────────────────────
+// Injects X-Request-ID header and attaches req.logger child logger
+app.use(requestIdMiddleware);
+
+// ── 5c. Prometheus Metrics Collector ──────────────────────────────────────────
+// Measures latency histograms, request counters, and concurrent active requests
+app.use(metricsMiddleware);
 
 // ── 6. HTTP request logger ───────────────────────────────────────────────────
 // Morgan in dev (colorful), combined-format stream to logs/access.log in prod.
@@ -138,6 +154,14 @@ app.get('/', (req, res) => {
     </html>
   `);
 });
+
+// ── Top-Level Probes & Prometheus Metrics ─────────────────────────────────────
+// Direct paths for Docker, Kubernetes, and Prometheus scraping
+app.get('/metrics', healthController.getMetrics);
+app.get('/health', healthController.getLiveness);
+app.get('/health/live', healthController.getLiveness);
+app.get('/health/ready', healthController.getReadiness);
+
 app.use('/api', generalLimiter);
 
 // ── 11. API routes ────────────────────────────────────────────────────────────
@@ -156,12 +180,17 @@ app.use('/api', generalLimiter);
 //   *    /api/v1/payments        → Stripe payments + webhooks
 //   *    /api/v1/wishlist        → saved items
 //   *    /api/v1/analytics       → admin dashboard metrics
+app.use('/authenticator', express.static(path.join(__dirname, '..', 'public', 'authenticator')));
 app.use('/api/v1', apiRoutes);
 
 // ── 12. API docs ──────────────────────────────────────────────────────────────
 // Swagger UI at /api/v1/docs (development only — never expose in production).
 // Also serves the raw OpenAPI spec at /api/v1/docs.json.
 setupSwagger(app);
+
+// ── 12b. BullMQ Job Queue Dashboard ──────────────────────────────────────────
+// Bull Board mounted at /admin/queues (requires admin auth & MFA)
+setupBullBoard(app);
 
 // ── 13. 404 handler ───────────────────────────────────────────────────────────
 // Catches any request that didn't match a route above.

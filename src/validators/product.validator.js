@@ -126,6 +126,19 @@ const createProductSchema = Joi.object({
 
   tags: tagsField,
 
+  variants: Joi.array()
+    .items(
+      Joi.object({
+        sku:          Joi.string().trim().max(50).optional(),
+        attributes:   Joi.object().optional(),
+        price:        Joi.number().positive().precision(2).required(),
+        comparePrice: Joi.number().positive().precision(2).optional().allow(null),
+        stock:        Joi.number().integer().min(0).default(0),
+        isDefault:    Joi.boolean().optional(),
+      })
+    )
+    .optional(),
+
   isFeatured:  Joi.boolean().optional(),
   isPublished: Joi.boolean().optional().default(false),
 

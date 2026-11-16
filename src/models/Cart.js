@@ -31,6 +31,18 @@ const CartItemSchema = new mongoose.Schema(
       required: [true, 'Price is required.'],
       min:      [0, 'Price cannot be negative.'],
     },
+
+    // Optional selected variant ID and attributes
+    variantId: {
+      type:    mongoose.Schema.Types.ObjectId,
+      default: null,
+    },
+
+    attributes: {
+      type:    Map,
+      of:      mongoose.Schema.Types.Mixed,
+      default: {},
+    },
   },
   { _id: true } // Keep _id so individual items can be targeted by req.params.itemId
 );

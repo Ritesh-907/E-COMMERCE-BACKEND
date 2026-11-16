@@ -20,6 +20,9 @@ const logger  = require('../utils/logger');
 // Never log the token itself.
 morgan.token('user-id', (req) => req.user?._id?.toString() || 'anon');
 
+// Attach request correlation ID
+morgan.token('request-id', (req) => req.id || '-');
+
 // Response time with 2 decimal places (ms)
 morgan.token('response-ms', (req, res) => {
   const time = res.get('X-Response-Time');

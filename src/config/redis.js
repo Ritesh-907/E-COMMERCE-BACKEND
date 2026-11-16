@@ -15,7 +15,7 @@ const Redis  = require('ioredis');
 const logger = require('../utils/logger');
 
 // ── Client configuration ──────────────────────────────────────────────────────
-const redisClient = new Redis(process.env.REDIS_URL || 'redis://127.0.0.1:6379', {
+const redisClient = new Redis(process.env.REDIS_URL || 'rediss://default:gQAAAAAAAV4_AAIgcDEzYmIzMGNmMmNkYzA0MTJlOWUwMjQ1ZGRkMjhmMGJmOA@cosmic-vulture-89663.upstash.io:6379', {
   // Do NOT connect immediately — wait for connectRedis() call in server.js
   lazyConnect: true,
 

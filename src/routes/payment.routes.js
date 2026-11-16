@@ -17,6 +17,7 @@ const { protect }       = require('../middleware/auth.middleware');
 const { authorize }     = require('../middleware/authorize.middleware');
 const { auditLog }      = require('../middleware/audit.middleware');
 const { validate }      = require('../middleware/validate.middleware');
+const { paymentLimiter } = require('../config/rateLimit');
 const Joi               = require('joi');
 
 const router = express.Router();
@@ -45,6 +46,7 @@ const refundSchema = Joi.object({
 
 router.post(
   '/create-intent',
+  paymentLimiter,
   protect,
   validate(createIntentSchema),
   paymentController.createPaymentIntent

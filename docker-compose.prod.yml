@@ -1,0 +1,126 @@
+version: '3.8'
+
+# ==============================================================================
+# docker-compose.prod.yml — Production Multi-Container Orchestration
+# ==============================================================================
+# Topology:
+#   - api: Clustered Node.js backend using Dockerfile.prod
+#   - worker: Dedicated background BullMQ worker
+#   - mongo: Production MongoDB 7 with healthchecks & volume persistence
+#   - redis: Redis 7 Alpine with RDB persistence & healthchecks
+# ==============================================================================
+
+services:
+  # ── 1. API Backend Service ──────────────────────────────────────────────────
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+    container_name: ecommerce-api-prod
+    restart: always
+    ports:
+      - "${PORT:-5000}:5000"
+    environment:
+      - NODE_ENV=production
+      - PORT=5000
+      - MONGO_URI=mongodb://mongo:27017/ecommerce?replicaSet=rs0&directConnection=true
+      - REDIS_URL=redis://redis:6379
+    env_file:
+      - .env
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 1024M
+        reservations:
+          cpus: '0.5'
+          memory: 256M
+    volumes:
+      - app_logs:/app/logs
+      - app_uploads:/app/uploads
+    networks:
+      - ecommerce_network
+
+  # ── 2. Dedicated BullMQ Background Worker ──────────────────────────────────
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+    container_name: ecommerce-worker-prod
+    restart: always
+    command: ["/usr/bin/dumb-init", "--", "node", "src/jobs/email.job.js"]
+    environment:
+      - NODE_ENV=production
+      - MONGO_URI=mongodb://mongo:27017/ecommerce?replicaSet=rs0&directConnection=true
+      - REDIS_URL=redis://redis:6379
+    env_file:
+      - .env
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+    networks:
+      - ecommerce_network
+
+  # ── 3. Production MongoDB Service ───────────────────────────────────────────
+  mongo:
+    image: mongo:7
+    container_name: ecommerce-mongo-prod
+    restart: always
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+      - mongo_config:/data/configdb
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - ecommerce_network
+
+  # ── 4. Production Redis Service ─────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: ecommerce-redis-prod
+    restart: always
+    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1", "--loglevel", "warning"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    networks:
+      - ecommerce_network
+
+# ── Storage Volumes ───────────────────────────────────────────────────────────
+volumes:
+  mongo_data:
+  mongo_config:
+  redis_data:
+  app_logs:
+  app_uploads:
+
+# ── Private Internal Bridge Network ───────────────────────────────────────────
+networks:
+  ecommerce_network:
+    driver: bridge

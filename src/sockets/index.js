@@ -21,6 +21,7 @@
  */
 
 const { Server }    = require('socket.io');
+const { createAdapter } = require('@socket.io/redis-adapter');
 const User          = require('../models/User');
 const { verifyAccessToken } = require('../config/jwt');
 const logger        = require('../utils/logger');
@@ -62,6 +63,21 @@ function initSocket(httpServer) {
     // Prefer WebSocket; fall back to long-polling for clients behind proxies
     transports: ['websocket', 'polling'],
   });
+
+  // ── Redis Adapter for horizontal multi-instance scaling ─────────────────────
+  try {
+    const { redisClient } = require('../config/redis');
+    if (redisClient && redisClient.status === 'ready') {
+      const pubClient = redisClient.duplicate();
+      const subClient = redisClient.duplicate();
+      io.adapter(createAdapter(pubClient, subClient));
+      logger.info('Socket.IO Redis adapter attached for horizontal scaling');
+    }
+  } catch (err) {
+    logger.warn('Socket.IO running in single-node mode (Redis adapter unavailable)', {
+      error: err.message,
+    });
+  }
 
   // ── JWT authentication middleware ─────────────────────────────────────────
   // Runs synchronously for every new connection attempt BEFORE the

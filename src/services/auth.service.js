@@ -3,8 +3,8 @@
 /**
  * services/auth.service.js — Authentication Business Logic
  * ===========================================================
- * Handles refresh token lifecycle:
- *   generate → rotate → revoke → revoke-all
+ * Handles refresh token lifecycle & device session management:
+ *   generate → rotate → revoke → revoke-all → list-sessions
  *
  * Raw JWT refresh tokens are NEVER stored in the DB.
  * Only their SHA-256 hash is persisted.
@@ -13,6 +13,7 @@
 const RefreshToken  = require('../models/RefreshToken');
 const AppError      = require('../utils/AppError');
 const { hashToken } = require('../utils/tokenUtils');
+const { parseUserAgent, generateDeviceFingerprint } = require('../utils/device');
 const {
   signAccessToken,
   signRefreshToken,
@@ -22,39 +23,48 @@ const logger = require('../utils/logger');
 // Refresh token lifetime — must match jwtConfig.refreshExpire in config/jwt.js
 const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
-// ── generateTokenPair ─────────────────────────────────────────────────────────
+// ── generateTokenPair ────────────────────────────────────────────────────────
 
 /**
- * Sign a new access + refresh token pair and persist the hashed refresh token.
+ * Sign a new access + refresh token pair and persist the hashed refresh token
+ * with device fingerprinting.
  *
  * @param {string|mongoose.Types.ObjectId} userId
  * @param {string} [userAgent='']
  * @param {string} [ip='']
- * @returns {Promise<{ accessToken: string, refreshToken: string }>}
- *           accessToken  — short-lived JWT (sent in response body)
- *           refreshToken — long-lived JWT  (stored in httpOnly cookie)
+ * @param {string} [clientDeviceId='']
+ * @returns {Promise<{ accessToken: string, refreshToken: string, session: object }>}
  */
-async function generateTokenPair(userId, userAgent = '', ip = '') {
+async function generateTokenPair(userId, userAgent = '', ip = '', clientDeviceId = '') {
   const accessToken  = signAccessToken({ id: userId.toString() });
   const refreshToken = signRefreshToken({ id: userId.toString() });
 
   // Store the HASH — raw token never touches the DB
-  const hashedToken = hashToken(refreshToken);
+  const hashedToken  = hashToken(refreshToken);
+  const deviceInfo   = parseUserAgent(userAgent);
+  const deviceId     = generateDeviceFingerprint(userAgent, ip, clientDeviceId);
 
-  await RefreshToken.create({
-    token:     hashedToken,
-    user:      userId,
-    expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_MS),
-    userAgent: userAgent || '',
-    ip:        ip        || '',
+  const sessionDoc = await RefreshToken.create({
+    token:      hashedToken,
+    user:       userId,
+    expiresAt:  new Date(Date.now() + REFRESH_TOKEN_TTL_MS),
+    userAgent:  userAgent || '',
+    ip:         ip        || '',
+    deviceId,
+    deviceInfo,
+    lastActive: new Date(),
   });
 
-  logger.debug('Token pair generated', { userId });
+  logger.debug('Token pair & session generated', { userId, deviceId });
 
-  return { accessToken, refreshToken };
+  return {
+    accessToken,
+    refreshToken,
+    session: sessionDoc,
+  };
 }
 
-// ── verifyAndGetRefreshToken ──────────────────────────────────────────────────
+// ── verifyAndGetRefreshToken ─────────────────────────────────────────────────
 
 /**
  * Verify a raw refresh token against the DB.
@@ -78,36 +88,36 @@ async function verifyAndGetRefreshToken(rawToken) {
   return tokenDoc;
 }
 
-// ── rotateRefreshToken ────────────────────────────────────────────────────────
+// ── rotateRefreshToken ───────────────────────────────────────────────────────
 
 /**
  * Revoke the old refresh token and issue a fresh pair.
- * Must be called on every /refresh-token request (rotation strategy).
+ * Updates lastActive on the new token while preserving device info.
  *
  * @param {string} rawOldToken
  * @param {string|mongoose.Types.ObjectId} userId
  * @param {string} [userAgent='']
  * @param {string} [ip='']
+ * @param {string} [clientDeviceId='']
  * @returns {Promise<{ accessToken: string, refreshToken: string }>}
  */
-async function rotateRefreshToken(rawOldToken, userId, userAgent = '', ip = '') {
+async function rotateRefreshToken(rawOldToken, userId, userAgent = '', ip = '', clientDeviceId = '') {
   // Revoke old token
   const hashedOld = hashToken(rawOldToken);
   await RefreshToken.revokeToken(hashedOld);
 
   // Issue new pair
-  const tokens = await generateTokenPair(userId, userAgent, ip);
+  const tokens = await generateTokenPair(userId, userAgent, ip, clientDeviceId);
 
   logger.debug('Refresh token rotated', { userId });
 
   return tokens;
 }
 
-// ── revokeToken ───────────────────────────────────────────────────────────────
+// ── revokeToken ──────────────────────────────────────────────────────────────
 
 /**
  * Revoke a single refresh token (logout).
- * Non-fatal if the token isn't found (already expired / cleaned up).
  *
  * @param {string} rawToken
  * @returns {Promise<void>}
@@ -121,14 +131,10 @@ async function revokeToken(rawToken) {
   }
 }
 
-// ── revokeAllUserTokens ───────────────────────────────────────────────────────
+// ── revokeAllUserTokens ──────────────────────────────────────────────────────
 
 /**
- * Revoke ALL refresh tokens for a user.
- * Called on:
- *   - password change
- *   - account deactivation (admin action)
- *   - security breach
+ * Revoke ALL refresh tokens/sessions for a user.
  *
  * @param {string|mongoose.Types.ObjectId} userId
  * @returns {Promise<void>}
@@ -136,6 +142,72 @@ async function revokeToken(rawToken) {
 async function revokeAllUserTokens(userId) {
   await RefreshToken.revokeAllForUser(userId);
   logger.info('All refresh tokens revoked', { userId });
+}
+
+// ── getActiveSessions ────────────────────────────────────────────────────────
+
+/**
+ * List all active (unrevoked, non-expired) sessions for a user.
+ * Marks the session that matches currentRawToken as isCurrent: true.
+ *
+ * @param {string|mongoose.Types.ObjectId} userId
+ * @param {string} [currentRawToken='']
+ * @returns {Promise<Array<object>>}
+ */
+async function getActiveSessions(userId, currentRawToken = '') {
+  const currentHash = currentRawToken ? hashToken(currentRawToken) : '';
+
+  const sessions = await RefreshToken.find({
+    user:      userId,
+    isRevoked: false,
+    expiresAt: { $gt: new Date() },
+  })
+    .sort({ lastActive: -1 })
+    .select('_id deviceId deviceInfo ip userAgent lastActive createdAt');
+
+  return sessions.map((s) => ({
+    id:         s._id,
+    deviceId:   s.deviceId,
+    deviceInfo: s.deviceInfo,
+    ip:         s.ip,
+    userAgent:  s.userAgent,
+    lastActive: s.lastActive,
+    createdAt:  s.createdAt,
+    isCurrent:  currentHash ? s.token === currentHash : false,
+  }));
+}
+
+// ── revokeSession ────────────────────────────────────────────────────────────
+
+/**
+ * Revoke a specific session by its ID for a given user.
+ *
+ * @param {string} sessionId
+ * @param {string|mongoose.Types.ObjectId} userId
+ * @returns {Promise<boolean>}
+ */
+async function revokeSession(sessionId, userId) {
+  const result = await RefreshToken.revokeSessionById(sessionId, userId);
+  return result.modifiedCount > 0;
+}
+
+// ── revokeOtherSessions ──────────────────────────────────────────────────────
+
+/**
+ * Revoke all sessions for a user EXCEPT the current session.
+ *
+ * @param {string|mongoose.Types.ObjectId} userId
+ * @param {string} currentRawToken
+ * @returns {Promise<number>} count of sessions revoked
+ */
+async function revokeOtherSessions(userId, currentRawToken) {
+  if (!currentRawToken) {
+    throw new AppError('Current session token is required to retain current session.', 400);
+  }
+
+  const currentHash = hashToken(currentRawToken);
+  const result = await RefreshToken.revokeOtherSessions(userId, currentHash);
+  return result.modifiedCount || 0;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -146,4 +218,7 @@ module.exports = {
   rotateRefreshToken,
   revokeToken,
   revokeAllUserTokens,
+  getActiveSessions,
+  revokeSession,
+  revokeOtherSessions,
 };

@@ -135,6 +135,19 @@ orderEmitter.on("order.created", async ({ order, user }) => {
       error: err.message,
     });
   }
+
+  // Outbound Webhook dispatch
+  try {
+    const webhookService = require('../services/webhook.service');
+    webhookService.trigger('order.created', {
+      orderId: order._id,
+      orderNumber: order.orderNumber,
+      totalPrice: order.totalPrice,
+      user: { id: user._id, email: user.email },
+    }).catch(() => {});
+  } catch (webhookErr) {
+    logger.warn('Failed to trigger order.created webhook', { error: webhookErr.message });
+  }
 });
 
 // ── order.paid ────────────────────────────────────────────────────────────────

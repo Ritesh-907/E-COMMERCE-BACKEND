@@ -13,12 +13,13 @@ const analyticsController = require('../controllers/analytics.controller');
 const { protect }         = require('../middleware/auth.middleware');
 const { authorize }       = require('../middleware/authorize.middleware');
 const { validate }        = require('../middleware/validate.middleware');
+const { adminLimiter }    = require('../config/rateLimit');
 const Joi                 = require('joi');
 
 const router = express.Router();
 
-// Apply auth + admin role to every route in this file
-router.use(protect, authorize('admin'));
+// Apply auth + admin role + admin rate limiter to every route in this file
+router.use(protect, authorize('admin'), adminLimiter);
 
 // ── Inline query validation ───────────────────────────────────────────────────
 

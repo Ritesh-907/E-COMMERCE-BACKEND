@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Authenticator App</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- OTPAuth library for live client-side TOTP generation -->
+  <script src="https://cdn.jsdelivr.net/npm/otpauth@9.3.1/dist/otpauth.umd.min.js"></script>
+  <!-- jsQR for camera scanning -->
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #090d16;
+      --card-bg: #131c2e;
+      --card-border: rgba(255, 255, 255, 0.08);
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --accent: #10b981;
+      --danger: #ef4444;
+      --text: #f3f4f6;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .device {
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+    }
+
+    header {
+      padding: 20px 20px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--card-border);
+      background: rgba(15, 23, 42, 0.8);
+      backdrop-filter: blur(12px);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      background: linear-gradient(135deg, #3b82f6, #10b981);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.35);
+    }
+
+    .brand h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .btn-add {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 9px 16px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+    }
+
+    .btn-add:active {
+      transform: scale(0.96);
+    }
+
+    .accounts-list {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      flex: 1;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .empty-icon {
+      width: 64px;
+      height: 64px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--card-border);
+      border-radius: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 16px;
+      color: var(--text-muted);
+    }
+
+    .empty-state h3 {
+      font-size: 1.1rem;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+
+    .empty-state p {
+      font-size: 0.9rem;
+      max-width: 280px;
+      line-height: 1.4;
+    }
+
+    .account-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 20px;
+      padding: 18px 20px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+    }
+
+    .acc-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+    }
+
+    .acc-issuer {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-weight: 700;
+      color: #60a5fa;
+    }
+
+    .acc-label {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 200px;
+    }
+
+    .code-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 12px 0 8px;
+    }
+
+    .totp-code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 2.3rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #ffffff;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .totp-code.copied {
+      color: var(--accent);
+    }
+
+    .timer-circle {
+      width: 36px;
+      height: 36px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .timer-circle svg {
+      transform: rotate(-90deg);
+      width: 36px;
+      height: 36px;
+    }
+
+    .timer-circle circle {
+      fill: none;
+      stroke-width: 3.5;
+    }
+
+    .timer-circle .bg-circle {
+      stroke: rgba(255, 255, 255, 0.08);
+    }
+
+    .timer-circle .progress-circle {
+      stroke: var(--primary);
+      stroke-dasharray: 88;
+      stroke-dashoffset: 0;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 1s linear, stroke 0.3s;
+    }
+
+    .timer-text {
+      position: absolute;
+      font-size: 0.75rem;
+      font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--text-muted);
+    }
+
+    .acc-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.04);
+    }
+
+    .btn-tap-copy {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .btn-delete {
+      background: none;
+      border: none;
+      color: #64748b;
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 4px 8px;
+    }
+
+    .btn-delete:active {
+      color: var(--danger);
+    }
+
+    /* Modal / Bottom Sheet */
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0, 0, 0, 0.8);
+      backdrop-filter: blur(8px);
+      display: none;
+      justify-content: center;
+      align-items: flex-end;
+      z-index: 99;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 480px;
+      background: #111827;
+      border-top: 1px solid var(--card-border);
+      border-radius: 28px 28px 0 0;
+      padding: 24px 20px 32px;
+      box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.6);
+      animation: slideUp 0.25s ease-out;
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+
+    .modal h2 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-bottom: 16px;
+    }
+
+    .tabs {
+      display: flex;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 12px;
+      padding: 4px;
+      margin-bottom: 20px;
+    }
+
+    .tab {
+      flex: 1;
+      padding: 10px 12px;
+      border: none;
+      background: none;
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 0.9rem;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .tab.active {
+      background: var(--primary);
+      color: white;
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .form-group input {
+      width: 100%;
+      padding: 14px 16px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      color: white;
+      font-family: inherit;
+      font-size: 1rem;
+      outline: none;
+    }
+
+    .form-group input:focus {
+      border-color: var(--primary);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .camera-box {
+      width: 100%;
+      height: 240px;
+      background: #000;
+      border-radius: 16px;
+      overflow: hidden;
+      position: relative;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .camera-box video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .camera-overlay {
+      position: absolute;
+      width: 180px;
+      height: 180px;
+      border: 2px dashed #60a5fa;
+      border-radius: 16px;
+      pointer-events: none;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 12px;
+      margin-top: 24px;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 14px;
+      border-radius: 14px;
+      font-weight: 600;
+      font-size: 1rem;
+      cursor: pointer;
+      border: none;
+      text-align: center;
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: white;
+    }
+
+    .btn-primary:active {
+      background: var(--primary-hover);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="device">
+    <header>
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+        </div>
+        <h1>Authenticator</h1>
+      </div>
+      <button class="btn-add" id="openModalBtn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+        Add
+      </button>
+    </header>
+
+    <div class="accounts-list" id="accountsList">
+      <!-- Accounts rendered dynamically -->
+    </div>
+  </div>
+
+  <!-- Add Account Modal -->
+  <div class="modal-overlay" id="modalOverlay">
+    <div class="modal">
+      <h2>Add Account</h2>
+      <div class="tabs">
+        <button class="tab active" id="tabScan">Scan QR Code</button>
+        <button class="tab" id="tabManual">Manual Key</button>
+      </div>
+
+      <!-- Scanner Pane -->
+      <div id="paneScan">
+        <div class="camera-box">
+          <video id="webcam" playsinline></video>
+          <div class="camera-overlay"></div>
+          <canvas id="qrCanvas" style="display:none;"></canvas>
+        </div>
+        <p style="font-size:0.85rem; color:var(--text-muted); text-align:center;">
+          Scan the QR code shown on your computer screen
+        </p>
+      </div>
+
+      <!-- Manual Pane -->
+      <div id="paneManual" style="display: none;">
+        <div class="form-group">
+          <label>Account / Email</label>
+          <input type="text" id="manualLabel" placeholder="admin@yourstore.com">
+        </div>
+        <div class="form-group">
+          <label>Issuer / App Name</label>
+          <input type="text" id="manualIssuer" placeholder="EcommerceAPI" value="EcommerceAPI">
+        </div>
+        <div class="form-group">
+          <label>Secret Key (Base32)</label>
+          <input type="text" id="manualSecret" placeholder="Paste secret from Postman" style="font-family:'JetBrains Mono', monospace; text-transform:uppercase;">
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="closeModalBtn">Cancel</button>
+        <button class="btn btn-primary" id="saveAccountBtn">Save Account</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'antigravity_authenticator_accounts';
+    let accounts = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    let cameraStream = null;
+
+    const accountsList = document.getElementById('accountsList');
+    const modalOverlay = document.getElementById('modalOverlay');
+    const openModalBtn = document.getElementById('openModalBtn');
+    const closeModalBtn = document.getElementById('closeModalBtn');
+    const tabScan = document.getElementById('tabScan');
+    const tabManual = document.getElementById('tabManual');
+    const paneScan = document.getElementById('paneScan');
+    const paneManual = document.getElementById('paneManual');
+    const saveAccountBtn = document.getElementById('saveAccountBtn');
+    const video = document.getElementById('webcam');
+    const qrCanvas = document.getElementById('qrCanvas');
+    const qrCtx = qrCanvas.getContext('2d', { willReadFrequently: true });
+
+    function saveAccounts() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(accounts));
+      renderAccounts();
+    }
+
+    function parseOtpauth(uri) {
+      try {
+        if (typeof OTPAuth !== 'undefined') {
+          const parsed = OTPAuth.URI.parse(uri);
+          return {
+            issuer: parsed.issuer || 'EcommerceAPI',
+            label: parsed.label || 'Account',
+            secret: parsed.secret.base32,
+            digits: parsed.digits || 6,
+            period: parsed.period || 30
+          };
+        }
+        // Fallback manual regex parser if OTPAuth fails
+        const url = new URL(uri);
+        const secret = url.searchParams.get('secret');
+        const issuer = url.searchParams.get('issuer') || 'Service';
+        let label = url.pathname.replace(/^\/\/?(totp|hotp)\/?/i, '');
+        return { issuer, label: decodeURIComponent(label), secret, digits: 6, period: 30 };
+      } catch (err) {
+        alert('Could not parse QR code: ' + err.message);
+        return null;
+      }
+    }
+
+    function addAccount(issuer, label, secret) {
+      secret = secret.replace(/\s+/g, '').toUpperCase();
+      accounts.push({
+        id: Date.now().toString(),
+        issuer: issuer || 'EcommerceAPI',
+        label: label || 'Account',
+        secret: secret,
+        period: 30,
+        digits: 6
+      });
+      saveAccounts();
+    }
+
+    function deleteAccount(id) {
+      if (confirm('Delete this TOTP account?')) {
+        accounts = accounts.filter(acc => acc.id !== id);
+        saveAccounts();
+      }
+    }
+
+    function copyToClipboard(element, code) {
+      navigator.clipboard.writeText(code).then(() => {
+        const originalText = element.innerText;
+        element.innerText = 'COPIED!';
+        element.classList.add('copied');
+        setTimeout(() => {
+          element.innerText = originalText;
+          element.classList.remove('copied');
+        }, 1200);
+      });
+    }
+
+    function renderAccounts() {
+      if (accounts.length === 0) {
+        accountsList.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+            </div>
+            <h3>No Accounts Added</h3>
+            <p>Tap the <b>+ Add</b> button above to scan your QR code or paste your secret key.</p>
+          </div>
+        `;
+        return;
+      }
+
+      accountsList.innerHTML = accounts.map(acc => {
+        return `
+          <div class="account-card" id="card-${acc.id}">
+            <div class="acc-header">
+              <span class="acc-issuer">${acc.issuer}</span>
+              <span class="acc-label">${acc.label}</span>
+            </div>
+            <div class="code-row">
+              <div class="totp-code" id="code-${acc.id}" onclick="copyToClipboard(this, this.innerText.replace(/\\s/g, ''))">------</div>
+              <div class="timer-circle">
+                <svg>
+                  <circle class="bg-circle" cx="18" cy="18" r="14"></circle>
+                  <circle class="progress-circle" id="circle-${acc.id}" cx="18" cy="18" r="14"></circle>
+                </svg>
+                <span class="timer-text" id="time-${acc.id}">30</span>
+              </div>
+            </div>
+            <div class="acc-actions">
+              <span class="btn-tap-copy">Tap code to copy</span>
+              <button class="btn-delete" onclick="deleteAccount('${acc.id}')">Delete</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      updateCodes();
+    }
+
+    function updateCodes() {
+      if (accounts.length === 0) return;
+      const now = Math.floor(Date.now() / 1000);
+      const remaining = 30 - (now % 30);
+      const circumference = 2 * Math.PI * 14;
+
+      accounts.forEach(acc => {
+        try {
+          if (typeof OTPAuth !== 'undefined') {
+            const totp = new OTPAuth.TOTP({
+              issuer: acc.issuer,
+              label: acc.label,
+              algorithm: 'SHA1',
+              digits: acc.digits || 6,
+              period: acc.period || 30,
+              secret: OTPAuth.Secret.fromBase32(acc.secret)
+            });
+
+            const token = totp.generate();
+            const formatted = token.slice(0, 3) + ' ' + token.slice(3);
+
+            const codeEl = document.getElementById(`code-${acc.id}`);
+            const timeEl = document.getElementById(`time-${acc.id}`);
+            const circleEl = document.getElementById(`circle-${acc.id}`);
+
+            if (codeEl && !codeEl.classList.contains('copied')) codeEl.innerText = formatted;
+            if (timeEl) timeEl.innerText = remaining;
+
+            if (circleEl) {
+              const offset = circumference - (remaining / 30) * circumference;
+              circleEl.style.strokeDashoffset = offset;
+              circleEl.style.stroke = remaining <= 5 ? 'var(--danger)' : 'var(--primary)';
+            }
+          }
+        } catch (e) {
+          console.error('Error generating token:', e);
+        }
+      });
+    }
+
+    setInterval(updateCodes, 1000);
+
+    // Modal controls
+    tabScan.addEventListener('click', () => {
+      tabScan.classList.add('active');
+      tabManual.classList.remove('active');
+      paneScan.style.display = 'block';
+      paneManual.style.display = 'none';
+      startCamera();
+    });
+
+    tabManual.addEventListener('click', () => {
+      tabManual.classList.add('active');
+      tabScan.classList.remove('active');
+      paneScan.style.display = 'none';
+      paneManual.style.display = 'block';
+      stopCamera();
+    });
+
+    openModalBtn.addEventListener('click', () => {
+      modalOverlay.style.display = 'flex';
+      tabManual.click(); // Default to manual key for reliable mobile input
+    });
+
+    closeModalBtn.addEventListener('click', () => {
+      modalOverlay.style.display = 'none';
+      stopCamera();
+    });
+
+    modalOverlay.addEventListener('click', (e) => {
+      if (e.target === modalOverlay) {
+        modalOverlay.style.display = 'none';
+        stopCamera();
+      }
+    });
+
+    saveAccountBtn.addEventListener('click', () => {
+      if (paneManual.style.display !== 'none') {
+        const label = document.getElementById('manualLabel').value.trim() || 'My Account';
+        const issuer = document.getElementById('manualIssuer').value.trim() || 'EcommerceAPI';
+        const secret = document.getElementById('manualSecret').value.trim();
+
+        if (!secret) {
+          alert('Please enter your Secret Key (from Postman setup)');
+          return;
+        }
+
+        addAccount(issuer, label, secret);
+        modalOverlay.style.display = 'none';
+        document.getElementById('manualSecret').value = '';
+      }
+    });
+
+    async function startCamera() {
+      try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment' }
+        });
+        video.srcObject = cameraStream;
+        video.setAttribute('playsinline', true);
+        video.play();
+        requestAnimationFrame(tickScan);
+      } catch (err) {
+        console.warn('Camera failed:', err);
+      }
+    }
+
+    function stopCamera() {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(track => track.stop());
+        cameraStream = null;
+      }
+    }
+
+    function tickScan() {
+      if (video.readyState === video.HAVE_ENOUGH_DATA && paneScan.style.display !== 'none') {
+        qrCanvas.height = video.videoHeight;
+        qrCanvas.width = video.videoWidth;
+        qrCtx.drawImage(video, 0, 0, qrCanvas.width, qrCanvas.height);
+        const imageData = qrCtx.getImageData(0, 0, qrCanvas.width, qrCanvas.height);
+        if (typeof jsQR !== 'undefined') {
+          const code = jsQR(imageData.data, imageData.width, imageData.height, {
+            inversionAttempts: 'dontInvert',
+          });
+
+          if (code && code.data && code.data.startsWith('otpauth://')) {
+            const parsed = parseOtpauth(code.data);
+            if (parsed) {
+              addAccount(parsed.issuer, parsed.label, parsed.secret);
+              stopCamera();
+              modalOverlay.style.display = 'none';
+              return;
+            }
+          }
+        }
+      }
+      if (cameraStream) {
+        requestAnimationFrame(tickScan);
+      }
+    }
+
+    renderAccounts();
+  </script>
+</body>
+</html>

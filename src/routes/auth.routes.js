@@ -28,6 +28,7 @@ const router = express.Router();
 // POST /api/v1/auth/register
 router.post(
   '/register',
+  authLimiter,
   validate(registerSchema),
   auditLog('USER_REGISTER'),
   authController.register
@@ -99,6 +100,31 @@ router.post(
   protect,
   auditLog('USER_LOGOUT'),
   authController.logout
+);
+
+// ── Session & Device Management ──────────────────────────────────────────────
+
+// GET /api/v1/auth/sessions — list all active sessions
+router.get(
+  '/sessions',
+  protect,
+  authController.getSessions
+);
+
+// DELETE /api/v1/auth/sessions/:sessionId — revoke a specific session
+router.delete(
+  '/sessions/:sessionId',
+  protect,
+  auditLog('SESSION_REVOKE'),
+  authController.revokeSession
+);
+
+// DELETE /api/v1/auth/sessions — revoke all sessions (or ?keepCurrent=true)
+router.delete(
+  '/sessions',
+  protect,
+  auditLog('SESSIONS_REVOKE_ALL'),
+  authController.revokeAllSessions
 );
 
 module.exports = router;

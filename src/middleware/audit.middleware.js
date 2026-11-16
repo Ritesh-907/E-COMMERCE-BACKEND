@@ -80,6 +80,29 @@ const auditLog = (action) => (req, res, next) => {
       // Write audit to a dedicated logger channel.
       // In production, pipe 'audit' logs to a separate file or SIEM system.
       logger.info('AUDIT', entry);
+
+      // Persist to MongoDB AuditLog collection asynchronously (non-blocking)
+      const AuditLog = require('../models/AuditLog');
+      AuditLog.create({
+        action,
+        actor:      req.user?._id || null,
+        actorEmail: req.user?.email || null,
+        actorRole:  req.user?.role || 'anonymous',
+        resource:   req.baseUrl?.replace('/api/v1/', '') || null,
+        resourceId: req.params?.id || req.params?.orderId || null,
+        method:     req.method,
+        path:       req.originalUrl || req.url,
+        statusCode: res.statusCode,
+        success:    res.statusCode >= 200 && res.statusCode < 400,
+        ip:         entry.ip,
+        userAgent:  entry.userAgent,
+        metadata: {
+          ...(entry.body && { body: entry.body }),
+          ...(entry.params && { params: entry.params }),
+        },
+      }).catch((dbErr) => {
+        logger.warn('Failed to persist audit log entry to MongoDB', { action, error: dbErr.message });
+      });
     } catch (err) {
       // Audit logging must never throw — swallow silently
       logger.warn('Audit log write failed', { action, error: err.message });

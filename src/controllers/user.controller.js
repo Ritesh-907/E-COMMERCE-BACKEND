@@ -13,6 +13,7 @@ const Wishlist   = require('../models/Wishlist');
 const RefreshToken = require('../models/RefreshToken');
 const authService  = require('../services/auth.service');
 const uploadService = require('../services/upload.service');
+const cacheService  = require('../services/cache.service');
 const asyncHandler  = require('../utils/asyncHandler');
 const AppError      = require('../utils/AppError');
 const { successResponse, createdResponse, paginatedResponse } = require('../utils/response');
@@ -58,6 +59,9 @@ exports.updateMe = asyncHandler(async (req, res) => {
     { new: true, runValidators: true }
   ).select(SAFE_USER_FIELDS);
 
+  // Invalidate cached user session
+  cacheService.del(`user:${req.user._id}`).catch(() => {});
+
   successResponse(res, { user }, 'Profile updated successfully.');
 });
 
@@ -73,6 +77,9 @@ exports.updatePassword = asyncHandler(async (req, res) => {
 
   user.password = newPassword;
   await user.save(); // pre-save hook hashes the new password
+
+  // Invalidate cached user session
+  cacheService.del(`user:${user._id}`).catch(() => {});
 
   // Revoke all existing refresh tokens to force re-login on other devices
   await authService.revokeAllUserTokens(user._id);
@@ -101,6 +108,7 @@ exports.updatePassword = asyncHandler(async (req, res) => {
 exports.deleteMe = asyncHandler(async (req, res) => {
   await User.findByIdAndUpdate(req.user._id, { isActive: false });
   await authService.revokeAllUserTokens(req.user._id);
+  cacheService.del(`user:${req.user._id}`).catch(() => {});
 
   res.clearCookie('refreshToken', {
     httpOnly: true,
@@ -276,6 +284,8 @@ exports.updateUser = asyncHandler(async (req, res) => {
   if (updates.isActive === false) {
     await authService.revokeAllUserTokens(req.params.id);
   }
+
+  cacheService.del(`user:${req.params.id}`).catch(() => {});
 
   successResponse(res, { user }, 'User updated.');
 });

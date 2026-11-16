@@ -50,6 +50,8 @@ const { initSocket } = require('./sockets/index');
 const { initCleanupJobs }   = require('./jobs/cleanup.job');
 const { initInventoryJobs } = require('./jobs/inventory.job');
 const { initAnalyticsJobs } = require('./jobs/analytics.job');
+const { initEmailJob }      = require('./jobs/email.job');
+const eventBus              = require('./events/eventBus');
 
 // ── Logger ────────────────────────────────────────────────────────────────────
 // Import AFTER logs/ directory is guaranteed to exist.
@@ -86,7 +88,7 @@ async function bootstrap() {
 
   // ── 5. HTTP server ───────────────────────────────────────────────────────────
   await new Promise((resolve) => {
-    server.listen(PORT, resolve);
+    server.listen(PORT, '0.0.0.0', resolve);
   });
 
   logger.info(`Server running`, {
@@ -101,10 +103,12 @@ async function bootstrap() {
   // the upgrade event on the same http.Server instance.
   initSocket(server);
 
-  // ── 7. Background jobs ───────────────────────────────────────────────────────
+  // ── 7. Background jobs & Event Bus ──────────────────────────────────────────
   // Jobs rely on DB + Redis being ready, so they start last.
   // In test mode skip all cron jobs to keep the process clean.
   if (NODE_ENV !== 'test') {
+    initEmailJob();       // BullMQ Email worker
+    eventBus.initRedisPubSub(); // Cross-instance distributed event bus
     initCleanupJobs();    // Daily: expired tokens, old notifications, abandoned orders
     initInventoryJobs();  // Daily: low-stock alerts to admins
     initAnalyticsJobs();  // Hourly: pre-compute dashboard stats into Redis

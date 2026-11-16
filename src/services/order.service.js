@@ -64,7 +64,30 @@ async function validateStock(items) {
       continue;
     }
 
-    if (product.stock < qty) {
+    // Check variant stock if variantId is specified
+    if (item.variantId) {
+      const variant = product.variants?.id(item.variantId);
+      if (!variant) {
+        outOfStock.push({
+          productId: id,
+          variantId: item.variantId,
+          name:      `${product.name} (Variant not found)`,
+          available: 0,
+          requested: qty,
+        });
+        continue;
+      }
+
+      if (variant.stock < qty) {
+        outOfStock.push({
+          productId: id,
+          variantId: item.variantId,
+          name:      `${product.name} (Variant SKU: ${variant.sku || 'N/A'})`,
+          available: variant.stock,
+          requested: qty,
+        });
+      }
+    } else if (product.stock < qty) {
       outOfStock.push({
         productId: id,
         name:      product.name,
@@ -99,16 +122,40 @@ async function validateStock(items) {
 function buildOrderItems(items, products) {
   return items.map((item, i) => {
     const product = products[i];
-    const price   = product.price;
-    const qty     = item.quantity;
+    let price = product.price;
+    let name = product.name;
+    let sku = product.sku || null;
+    let attributes = {};
+
+    if (item.variantId) {
+      const variant = product.variants?.id(item.variantId);
+      if (variant) {
+        price = variant.price;
+        sku = variant.sku || sku;
+        if (variant.attributes) {
+          attributes = variant.attributes;
+          const attrStr = Array.from(
+            variant.attributes.entries ? variant.attributes.entries() : Object.entries(variant.attributes)
+          )
+            .map(([k, v]) => `${k}: ${v}`)
+            .join(', ');
+          if (attrStr) name = `${product.name} (${attrStr})`;
+        }
+      }
+    }
+
+    const qty = item.quantity;
 
     return {
-      product:  product._id,
-      name:     product.name,
-      image:    product.images?.[0]?.url || '',
+      product:   product._id,
+      name,
+      image:     product.images?.[0]?.url || '',
       price,
-      quantity: qty,
-      subtotal: Math.round(price * qty * 100) / 100,
+      quantity:  qty,
+      subtotal:  Math.round(price * qty * 100) / 100,
+      variantId: item.variantId || null,
+      sku,
+      attributes,
     };
   });
 }
@@ -167,16 +214,34 @@ function calculateOrderTotals(items, couponDoc = null) {
  */
 async function decrementStock(orderItems, session) {
   const ops = orderItems.map(async (item) => {
-    const updated = await Product.findByIdAndUpdate(
-      item.product,
-      {
-        $inc: {
-          stock: -item.quantity,
-          sold:  +item.quantity,
+    let updated;
+
+    if (item.variantId) {
+      // Decrement both parent stock and specific variant stock
+      await Product.updateOne(
+        { _id: item.product, 'variants._id': item.variantId },
+        {
+          $inc: {
+            stock: -item.quantity,
+            sold:  +item.quantity,
+            'variants.$.stock': -item.quantity,
+          },
         },
-      },
-      { new: true, session }
-    );
+        { session }
+      );
+      updated = await Product.findById(item.product).session(session || null);
+    } else {
+      updated = await Product.findByIdAndUpdate(
+        item.product,
+        {
+          $inc: {
+            stock: -item.quantity,
+            sold:  +item.quantity,
+          },
+        },
+        { new: true, session }
+      );
+    }
 
     // Emit out-of-stock event (non-blocking, outside the session)
     if (updated && updated.stock === 0) {
@@ -190,8 +255,9 @@ async function decrementStock(orderItems, session) {
 
   logger.debug('Stock decremented', {
     items: orderItems.map((i) => ({
-      product:  i.product,
-      quantity: i.quantity,
+      product:   i.product,
+      variantId: i.variantId || null,
+      quantity:  i.quantity,
     })),
   });
 }
@@ -199,28 +265,42 @@ async function decrementStock(orderItems, session) {
 // ── restoreStock ──────────────────────────────────────────────────────────────
 
 /**
- * Restore stock and decrement sold count after an order cancellation.
+ * Restore stock and decrement sold count after an order cancellation or return.
  * No session required — cancellations happen outside the original transaction.
  *
- * @param  {Array<{ product: ObjectId, quantity: number }>} orderItems
+ * @param  {Array<{ product: ObjectId, variantId?: ObjectId, quantity: number }>} orderItems
  * @returns {Promise<void>}
  */
 async function restoreStock(orderItems) {
-  const ops = orderItems.map((item) =>
-    Product.findByIdAndUpdate(item.product, {
+  const ops = orderItems.map(async (item) => {
+    if (item.variantId) {
+      return Product.updateOne(
+        { _id: item.product, 'variants._id': item.variantId },
+        {
+          $inc: {
+            stock: +item.quantity,
+            sold:  -item.quantity,
+            'variants.$.stock': +item.quantity,
+          },
+        }
+      );
+    }
+
+    return Product.findByIdAndUpdate(item.product, {
       $inc: {
         stock: +item.quantity,
         sold:  -item.quantity,
       },
-    })
-  );
+    });
+  });
 
   await Promise.all(ops);
 
   logger.debug('Stock restored', {
     items: orderItems.map((i) => ({
-      product:  i.product,
-      quantity: i.quantity,
+      product:   i.product,
+      variantId: i.variantId || null,
+      quantity:  i.quantity,
     })),
   });
 }

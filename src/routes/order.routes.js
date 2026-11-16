@@ -12,6 +12,7 @@
 const express = require('express');
 
 const orderController  = require('../controllers/order.controller');
+const returnController = require('../controllers/return.controller');
 const { protect }      = require('../middleware/auth.middleware');
 const { authorize }    = require('../middleware/authorize.middleware');
 const { validate }     = require('../middleware/validate.middleware');
@@ -76,5 +77,8 @@ router.patch(
   auditLog('ORDER_CANCEL'),
   orderController.cancelOrder
 );
+
+// POST /api/v1/orders/:orderId/returns — customer requests return
+router.post('/:orderId/returns', returnController.createReturn);
 
 module.exports = router;

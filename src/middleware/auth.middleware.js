@@ -11,9 +11,15 @@
  */
 
 const User      = require('../models/User');
+const ApiKey    = require('../models/ApiKey');
 const AppError  = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
 const { verifyAccessToken } = require('../config/jwt');
+const { extractApiKey } = require('./apiKey.middleware');
+const cacheService = require('../services/cache.service');
+
+// Cache TTL for authenticated user sessions (seconds)
+const USER_CACHE_TTL = 300; // 5 minutes
 
 // Fields that are never needed downstream from req.user
 const EXCLUDED_FIELDS = '-password -emailVerifyToken -emailVerifyExpire -passwordResetToken -passwordResetExpire -__v';
@@ -49,6 +55,28 @@ function extractToken(req) {
  * Rejects with 401 if token is missing, invalid, expired, or the user is deactivated.
  */
 exports.protect = asyncHandler(async (req, res, next) => {
+  // 1. Check for API Key first (supports service-to-service & machine clients)
+  const rawApiKey = extractApiKey(req);
+  if (rawApiKey) {
+    const keyHash = ApiKey.hashKey(rawApiKey);
+    const keyDoc = await ApiKey.findOne({ keyHash, isActive: true }).select('+keyHash');
+
+    if (keyDoc) {
+      if (keyDoc.expiresAt && keyDoc.expiresAt < new Date()) {
+        return next(new AppError('API key has expired.', 401));
+      }
+      const user = await User.findById(keyDoc.user).select(EXCLUDED_FIELDS);
+      if (user && user.isActive) {
+        ApiKey.updateOne({ _id: keyDoc._id }, { $set: { lastUsedAt: new Date() } }).catch(() => {});
+        req.user = user;
+        req.apiKey = keyDoc;
+        req.isApiKeyAuth = true;
+        return next();
+      }
+    }
+  }
+
+  // 2. Otherwise verify standard JWT Access Token
   const token = extractToken(req);
 
   if (!token) {
@@ -58,11 +86,19 @@ exports.protect = asyncHandler(async (req, res, next) => {
   // verifyAccessToken throws AppError(401) for invalid/expired tokens
   const decoded = verifyAccessToken(token);
 
-  // Re-fetch user on every request to catch:
-  //   - deleted accounts
-  //   - deactivated accounts
-  //   - password changed after token was issued
-  const user = await User.findById(decoded.id).select(EXCLUDED_FIELDS);
+  // Fast-path: check Redis cache for hydrated user to eliminate DB round-trip
+  const cacheKey = `user:${decoded.id}`;
+  let user;
+
+  const cachedData = await cacheService.get(cacheKey);
+  if (cachedData) {
+    user = User.hydrate(cachedData);
+  } else {
+    user = await User.findById(decoded.id).select(EXCLUDED_FIELDS);
+    if (user && user.isActive) {
+      cacheService.set(cacheKey, user.toObject ? user.toObject() : user, USER_CACHE_TTL).catch(() => {});
+    }
+  }
 
   if (!user) {
     return next(new AppError('The user belonging to this token no longer exists.', 401));
@@ -75,7 +111,7 @@ exports.protect = asyncHandler(async (req, res, next) => {
   // Invalidate tokens issued before the last password change.
   // passwordChangedAt is set by the User model's pre-save hook when password is modified.
   if (user.passwordChangedAt) {
-    const changedAt    = Math.floor(user.passwordChangedAt.getTime() / 1000);
+    const changedAt     = Math.floor(new Date(user.passwordChangedAt).getTime() / 1000);
     const tokenIssuedAt = decoded.iat;
 
     if (changedAt > tokenIssuedAt) {
@@ -107,7 +143,18 @@ exports.optionalAuth = asyncHandler(async (req, res, next) => {
 
   try {
     const decoded = verifyAccessToken(token);
-    const user    = await User.findById(decoded.id).select(EXCLUDED_FIELDS);
+    const cacheKey = `user:${decoded.id}`;
+    let user;
+
+    const cachedData = await cacheService.get(cacheKey);
+    if (cachedData) {
+      user = User.hydrate(cachedData);
+    } else {
+      user = await User.findById(decoded.id).select(EXCLUDED_FIELDS);
+      if (user && user.isActive) {
+        cacheService.set(cacheKey, user.toObject ? user.toObject() : user, USER_CACHE_TTL).catch(() => {});
+      }
+    }
 
     if (user && user.isActive) {
       req.user = user;

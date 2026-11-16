@@ -93,6 +93,36 @@ const UserSchema = new mongoose.Schema(
     passwordChangedAt: { type: Date, select: false },
 
     lastLogin: { type: Date },
+
+    // ── MFA / TOTP ─────────────────────────────────────────────────────────────
+    // All MFA fields are select:false – never returned in API responses by default.
+
+    /** Whether the user has completed MFA setup (enabled + verified) */
+    mfaEnabled: { type: Boolean, default: false },
+
+    /** Base-32 TOTP secret generated during setup (stored encrypted-at-rest via app logic) */
+    mfaSecret: { type: String, select: false },
+
+    /**
+     * Hashed one-time backup codes (10 generated at setup time).
+     * Each entry: { codeHash: String, used: Boolean }
+     */
+    mfaBackupCodes: {
+      type: [
+        {
+          codeHash: { type: String, required: true },
+          used:     { type: Boolean, default: false },
+        },
+      ],
+      select:  false,
+      default: [],
+    },
+
+    /**
+     * Temporary secret stored during the setup flow BEFORE the user
+     * confirms their first TOTP code. Cleared after confirmation.
+     */
+    mfaTempSecret: { type: String, select: false },
   },
   {
     timestamps: true,

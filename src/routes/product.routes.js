@@ -17,6 +17,7 @@ const { authorize }        = require('../middleware/authorize.middleware');
 const { checkOwnership }   = require('../middleware/ownership.middleware');
 const { uploadMultiple }   = require('../middleware/upload.middleware');
 const { cache }            = require('../middleware/cache.middleware');
+const { searchLimiter }    = require('../config/rateLimit');
 const { validate }         = require('../middleware/validate.middleware');
 const {
   createProductSchema,
@@ -38,10 +39,10 @@ router.use('/:productId/reviews', reviewRouter);
 // ── Public routes ─────────────────────────────────────────────────────────────
 
 // GET /api/v1/products/featured  — MUST be before /:id
-router.get('/featured', cache(3600), productController.getFeaturedProducts);
+router.get('/featured', searchLimiter, cache(3600), productController.getFeaturedProducts);
 
 // GET /api/v1/products
-router.get('/', cache(300), productController.getAllProducts);
+router.get('/', searchLimiter, cache(300), productController.getAllProducts);
 
 // GET /api/v1/products/:id
 router.get('/:id', productController.getProductById);

@@ -21,11 +21,14 @@ const OrderItemSchema = new mongoose.Schema(
     },
 
     // Snapshots — never look these up from Product at display time
-    name:     { type: String, required: true },
-    image:    { type: String, default:  '' },
-    price:    { type: Number, required: true, min: 0 },
-    quantity: { type: Number, required: true, min: 1 },
-    subtotal: { type: Number, required: true, min: 0 }, // price × quantity
+    name:       { type: String, required: true },
+    image:      { type: String, default:  '' },
+    price:      { type: Number, required: true, min: 0 },
+    quantity:   { type: Number, required: true, min: 1 },
+    subtotal:   { type: Number, required: true, min: 0 }, // price × quantity
+    variantId:  { type: mongoose.Schema.Types.ObjectId, default: null },
+    sku:        { type: String, default: null },
+    attributes: { type: Map, of: mongoose.Schema.Types.Mixed, default: {} },
   },
   { _id: false }
 );
@@ -141,7 +144,7 @@ const OrderSchema = new mongoose.Schema(
 // ── Indexes ───────────────────────────────────────────────────────────────────
 
 OrderSchema.index({ user:        1, createdAt: -1 });
-OrderSchema.index({ orderStatus: 1 });
+OrderSchema.index({ orderStatus: 1, createdAt: -1 });
 OrderSchema.index({ orderNumber: 1 }, { unique: true });
 OrderSchema.index({ isPaid:      1, createdAt: -1 });
 OrderSchema.index({ 'paymentResult.id': 1 }, { sparse: true }); // Webhook lookup

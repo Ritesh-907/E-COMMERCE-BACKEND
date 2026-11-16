@@ -15,7 +15,7 @@ const emailService = require("../services/email.service");
 const asyncHandler = require("../utils/asyncHandler");
 const AppError = require("../utils/AppError");
 const { successResponse, createdResponse } = require("../utils/response");
-const { verifyRefreshToken } = require("../config/jwt");
+const { verifyRefreshToken, signAccessToken } = require("../config/jwt");
 const { omitFields } = require("../utils/helpers");
 const logger = require("../utils/logger");
 
@@ -31,10 +31,12 @@ const COOKIE_OPTIONS = {
 // ── Helper: issue tokens + send response ─────────────────────────────────────
 
 async function sendTokenResponse(user, statusCode, req, res) {
-  const { accessToken, refreshToken } = await authService.generateTokenPair(
+  const clientDeviceId = req.headers['x-device-id'] || '';
+  const { accessToken, refreshToken, session } = await authService.generateTokenPair(
     user._id,
     req.headers["user-agent"],
     req.ip,
+    clientDeviceId,
   );
 
   res.cookie("refreshToken", refreshToken, COOKIE_OPTIONS);
@@ -51,7 +53,14 @@ async function sendTokenResponse(user, statusCode, req, res) {
   res.status(statusCode).json({
     success: true,
     accessToken,
-    data: { user: safeUser },
+    data: {
+      user: safeUser,
+      session: {
+        id: session._id,
+        deviceId: session.deviceId,
+        deviceInfo: session.deviceInfo,
+      },
+    },
   });
 }
 
@@ -88,10 +97,16 @@ exports.register = asyncHandler(async (req, res) => {
 exports.login = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
 
-  // Select password explicitly (it has select: false on the schema)
+  // Select password + mfaEnabled explicitly (both have select: false)
   const user = await User.findOne({ email: email.toLowerCase() }).select(
-    "+password",
+    "+password +mfaEnabled",
   );
+
+  if (!user) {
+    logger.warn("Failed login attempt – user not found", { email, ip: req.ip });
+    throw new AppError("Invalid email or password.", 401);
+  }
+
   if (user.googleId && !user.password) {
     throw new AppError(
       "This account was created using Google. Please sign in with Google.",
@@ -100,8 +115,8 @@ exports.login = asyncHandler(async (req, res) => {
   }
 
   // Use same message for not-found and wrong-password to prevent email enumeration
-  if (!user || !(await user.comparePassword(password))) {
-    logger.warn("Failed login attempt", { email, ip: req.ip });
+  if (!(await user.comparePassword(password))) {
+    logger.warn("Failed login attempt – wrong password", { email, ip: req.ip });
     throw new AppError("Invalid email or password.", 401);
   }
 
@@ -117,6 +132,25 @@ exports.login = asyncHandler(async (req, res) => {
       "Please verify your email address before logging in.",
       403,
     );
+  }
+
+  // ── MFA check ────────────────────────────────────────────────────────────────
+  // If the user has MFA enabled, do NOT issue a full session yet.
+  // Instead return a short-lived mfaToken that the client must exchange at
+  // POST /api/v1/mfa/verify with their TOTP code or backup code.
+  if (user.mfaEnabled) {
+    // Short-lived token (5 minutes), carries a mfaPending flag so the MFA
+    // controller can distinguish it from a real access token.
+    const mfaToken = signAccessToken({ id: user._id.toString(), mfaPending: true });
+
+    logger.info("Login step-1 OK – MFA required", { userId: user._id, ip: req.ip });
+
+    return res.status(200).json({
+      success:    true,
+      mfaRequired: true,
+      mfaToken,
+      message:    "MFA verification required. Submit your TOTP code to POST /api/v1/mfa/verify.",
+    });
   }
 
   user.lastLogin = Date.now();
@@ -139,12 +173,14 @@ exports.refreshToken = asyncHandler(async (req, res) => {
   await authService.verifyAndGetRefreshToken(token);
 
   // Rotate: revoke old, issue new pair
+  const clientDeviceId = req.headers['x-device-id'] || '';
   const { accessToken, refreshToken: newRefreshToken } =
     await authService.rotateRefreshToken(
       token,
       decoded.id,
       req.headers["user-agent"],
       req.ip,
+      clientDeviceId,
     );
 
   res.cookie("refreshToken", newRefreshToken, COOKIE_OPTIONS);
@@ -266,10 +302,12 @@ exports.verifyEmail = asyncHandler(async (req, res) => {
 exports.googleCallback = asyncHandler(async (req, res) => {
   if (!req.user) throw new AppError("Google authentication failed.", 401);
 
+  const clientDeviceId = req.headers['x-device-id'] || '';
   const { accessToken, refreshToken } = await authService.generateTokenPair(
     req.user._id,
     req.headers["user-agent"],
     req.ip,
+    clientDeviceId,
   );
 
   res.cookie("refreshToken", refreshToken, COOKIE_OPTIONS);
@@ -283,4 +321,62 @@ exports.googleCallback = asyncHandler(async (req, res) => {
     accessToken,
     user: req.user,
   });
+});
+
+// ── Session Management Endpoints ──────────────────────────────────────────────
+
+/**
+ * GET /api/v1/auth/sessions
+ * List all active logged-in sessions for the current user.
+ */
+exports.getSessions = asyncHandler(async (req, res) => {
+  const currentRefreshToken = req.cookies?.refreshToken || '';
+  const sessions = await authService.getActiveSessions(req.user._id, currentRefreshToken);
+
+  successResponse(res, { sessions }, 'Active sessions retrieved.');
+});
+
+/**
+ * DELETE /api/v1/auth/sessions/:sessionId
+ * Revoke/log out a specific session (e.g. lost device).
+ */
+exports.revokeSession = asyncHandler(async (req, res) => {
+  const { sessionId } = req.params;
+
+  const revoked = await authService.revokeSession(sessionId, req.user._id);
+  if (!revoked) {
+    throw new AppError('Session not found or already revoked.', 404);
+  }
+
+  logger.info('Session revoked by user', { userId: req.user._id, sessionId });
+  successResponse(res, null, 'Session revoked successfully.');
+});
+
+/**
+ * DELETE /api/v1/auth/sessions
+ * Revoke ALL sessions for the user (optional query ?keepCurrent=true).
+ */
+exports.revokeAllSessions = asyncHandler(async (req, res) => {
+  const keepCurrent = req.query.keepCurrent === 'true';
+
+  if (keepCurrent) {
+    const currentRefreshToken = req.cookies?.refreshToken;
+    if (!currentRefreshToken) {
+      throw new AppError('Current session token not found in cookies.', 400);
+    }
+    const revokedCount = await authService.revokeOtherSessions(req.user._id, currentRefreshToken);
+    return successResponse(
+      res,
+      { revokedCount },
+      `Revoked ${revokedCount} other session(s). Your current session remains active.`
+    );
+  }
+
+  await authService.revokeAllUserTokens(req.user._id);
+
+  // Clear cookie since all sessions including current are revoked
+  res.clearCookie('refreshToken', COOKIE_OPTIONS);
+
+  logger.info('All sessions revoked by user', { userId: req.user._id });
+  successResponse(res, null, 'All active sessions have been revoked. Please log in again.');
 });

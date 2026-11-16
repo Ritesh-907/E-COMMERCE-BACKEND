@@ -84,9 +84,10 @@ function handleMulterError(err) {
 
 // ── Development response (full detail) ───────────────────────────────────────
 
-function sendDevError(err, res) {
+function sendDevError(err, req, res) {
   res.status(err.statusCode).json({
     success:    false,
+    requestId:  req.id,
     status:     err.status,
     message:    err.message,
     errors:     err.errors  || undefined,
@@ -102,25 +103,28 @@ function sendDevError(err, res) {
 
 // ── Production response (sanitised) ──────────────────────────────────────────
 
-function sendProdError(err, res) {
+function sendProdError(err, req, res) {
   if (err.isOperational) {
     // Intentional AppError — safe to show to the client
     return res.status(err.statusCode).json({
-      success:  false,
-      message:  err.message,
-      errors:   err.errors || undefined,
+      success:   false,
+      message:   err.message,
+      requestId: req.id,
+      errors:    err.errors || undefined,
     });
   }
 
   // Programming or unknown error — never leak internals
   logger.error('Unhandled non-operational error', {
-    message: err.message,
-    stack:   err.stack,
+    requestId: req.id,
+    message:   err.message,
+    stack:     err.stack,
   });
 
   return res.status(500).json({
-    success:  false,
-    message:  'Something went wrong. Please try again later.',
+    success:   false,
+    message:   'Something went wrong. Please try again later.',
+    requestId: req.id,
   });
 }
 
@@ -148,6 +152,7 @@ function errorHandler(err, req, res, next) {
 
   if (error.statusCode >= 500) {
     logger.error('Server error', {
+      requestId:  req.id,
       message:    error.message,
       stack:      error.stack,
       method:     req.method,
@@ -160,10 +165,10 @@ function errorHandler(err, req, res, next) {
   // ── Send response ─────────────────────────────────────────────────────────
 
   if (process.env.NODE_ENV === 'development') {
-    return sendDevError(error, res);
+    return sendDevError(error, req, res);
   }
 
-  return sendProdError(error, res);
+  return sendProdError(error, req, res);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

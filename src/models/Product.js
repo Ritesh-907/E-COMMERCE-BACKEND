@@ -18,6 +18,47 @@ const ImageSchema = new mongoose.Schema(
   { _id: false }
 );
 
+// ── VariantSchema ─────────────────────────────────────────────────────────────
+
+const VariantSchema = new mongoose.Schema(
+  {
+    sku: {
+      type:      String,
+      trim:      true,
+      uppercase: true,
+    },
+    attributes: {
+      type:    Map,
+      of:      mongoose.Schema.Types.Mixed,
+      default: {}, // e.g. { size: 'XL', color: 'Blue' }
+    },
+    price: {
+      type:     Number,
+      required: [true, 'Variant price is required.'],
+      min:      [0, 'Variant price cannot be negative.'],
+    },
+    comparePrice: {
+      type:    Number,
+      min:     [0, 'Compare price cannot be negative.'],
+      default: null,
+    },
+    stock: {
+      type:    Number,
+      default: 0,
+      min:     [0, 'Variant stock cannot be negative.'],
+    },
+    images: {
+      type:    [ImageSchema],
+      default: [],
+    },
+    isDefault: {
+      type:    Boolean,
+      default: false,
+    },
+  },
+  { _id: true }
+);
+
 // ── ProductSchema ─────────────────────────────────────────────────────────────
 
 const ProductSchema = new mongoose.Schema(
@@ -121,6 +162,12 @@ const ProductSchema = new mongoose.Schema(
       default: [],
     },
 
+    // Multi-attribute product variants (e.g. Size, Color, SKU)
+    variants: {
+      type:    [VariantSchema],
+      default: [],
+    },
+
     views: {
       type:    Number,
       default: 0,
@@ -145,10 +192,12 @@ ProductSchema.index(
 );
 
 ProductSchema.index({ category:    1, isPublished: 1 });
+ProductSchema.index({ category:    1, price: 1, isPublished: 1 });
 ProductSchema.index({ isFeatured:  1, isPublished: 1 });
 ProductSchema.index({ seller:      1 });
 ProductSchema.index({ price:       1 });
 ProductSchema.index({ 'ratings.average': -1 });
+ProductSchema.index({ 'variants.sku':    1 }, { sparse: true });
 ProductSchema.index({ createdAt:   -1 });
 
 // ── Virtuals ──────────────────────────────────────────────────────────────────

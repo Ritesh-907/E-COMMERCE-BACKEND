@@ -1,0 +1,89 @@
+name: Continuous Integration & Delivery (CI/CD)
+
+on:
+  push:
+    branches:
+      - main
+      - master
+      - develop
+  pull_request:
+    branches:
+      - main
+      - master
+
+jobs:
+  # ── 1. Quality & Lint Check ──────────────────────────────────────────────────
+  lint:
+    name: Code Quality & Formatting
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Check Code Formatting (Prettier)
+        run: npx prettier --check "src/**/*.js" "tests/**/*.js"
+
+  # ── 2. Test Suite Execution ──────────────────────────────────────────────────
+  test:
+    name: Automated Tests (Node ${{ matrix.node-version }})
+    needs: lint
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [18.x, 20.x]
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Run Test Suite with In-Memory Database
+        run: npm test -- --ci --maxWorkers=2
+        env:
+          NODE_ENV: test
+          JWT_SECRET: test_jwt_secret_key_at_least_32_characters_long
+          JWT_REFRESH_SECRET: test_jwt_refresh_secret_key_at_least_32_chars
+          PORT: 5001
+
+      - name: Generate Test Coverage Report
+        run: npm run test:coverage -- --ci --maxWorkers=2
+        env:
+          NODE_ENV: test
+          JWT_SECRET: test_jwt_secret_key_at_least_32_characters_long
+          JWT_REFRESH_SECRET: test_jwt_refresh_secret_key_at_least_32_chars
+
+  # ── 3. Container Build Verification ──────────────────────────────────────────
+  docker-build:
+    name: Production Docker Image Build
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Production Docker Image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./Dockerfile.prod
+          push: false
+          tags: ecommerce-backend:latest
