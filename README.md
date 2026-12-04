@@ -25,39 +25,39 @@
 - [Environment Variables](#-environment-variables)
 - [NPM Scripts](#-npm-scripts)
 - [Standard Response & Error Format](#-standard-response--error-format)
-- [Complete API Reference & Example Outputs](#-complete-api-reference--example-outputs)
-  - [1. Health, Probes & Metrics](#1-health-probes--metrics)
-  - [2. Authentication & Sessions (`/auth`)](#2-authentication--sessions-auth)
-  - [3. Multi-Factor Authentication (`/mfa`)](#3-multi-factor-authentication-mfa)
-  - [4. API Keys (`/api-keys`)](#4-api-keys-api-keys)
-  - [5. Users, Addresses & GDPR Privacy (`/users`)](#5-users-addresses--gdpr-privacy-users)
-  - [6. Products, Variants, Wholesale & Discovery (`/products`)](#6-products-variants-wholesale--discovery-products)
-  - [7. Product Q&A (`/products/:productId/questions`)](#7-product-qa-productsproductidquestions)
-  - [8. Reviews (`/reviews` & `/products/:productId/reviews`)](#8-reviews-reviews--productsproductidreviews)
-  - [9. Categories (`/categories`)](#9-categories-categories)
-  - [10. Shopping Cart (`/cart`)](#10-shopping-cart-cart)
-  - [11. Wishlist (`/wishlist`)](#11-wishlist-wishlist)
-  - [12. Orders, Shipping Quotes, Reservations & Invoices (`/orders`)](#12-orders-shipping-quotes-reservations--invoices-orders)
-  - [13. Payments & Stripe Webhooks (`/payments`)](#13-payments--stripe-webhooks-payments)
-  - [14. Returns & Refunds RMA (`/returns`)](#14-returns--refunds-rma-returns)
-  - [15. Notifications & Preferences (`/notifications`)](#15-notifications--preferences-notifications)
-  - [16. Store Credit / Wallet (`/wallet`)](#16-store-credit--wallet-wallet)
-  - [17. Back-in-Stock & Price-Drop Alerts (`/alerts`)](#17-back-in-stock--price-drop-alerts-alerts)
-  - [18. Multi-Vendor Marketplace (`/sellers`)](#18-multi-vendor-marketplace-sellers)
-  - [19. Coupons (`/coupons`)](#19-coupons-coupons)
-  - [20. Gift Cards (`/gift-cards`)](#20-gift-cards-gift-cards)
-  - [21. Loyalty Rewards (`/loyalty`)](#21-loyalty-rewards-loyalty)
-  - [22. Flash Sales (`/flash-sales`)](#22-flash-sales-flash-sales)
-  - [23. Product Bundles (`/bundles`)](#23-product-bundles-bundles)
-  - [24. Auto-Reorder Subscriptions (`/subscriptions`)](#24-auto-reorder-subscriptions-subscriptions)
-  - [25. Bulk CSV/JSON Import & Export (`/bulk`)](#25-bulk-csvjson-import--export-bulk)
-  - [26. Feature Flags (`/feature-flags`)](#26-feature-flags-feature-flags)
-  - [27. Multi-Currency (`/currencies`)](#27-multi-currency-currencies)
-  - [28. Regional Tax Rules (`/tax-rules`)](#28-regional-tax-rules-tax-rules)
-  - [29. Support Tickets & Disputes (`/tickets`)](#29-support-tickets--disputes-tickets)
-  - [30. Outbound Webhooks (`/webhooks`)](#30-outbound-webhooks-webhooks)
-  - [31. Audit Logs (`/audit-logs`)](#31-audit-logs-audit-logs)
-  - [32. Analytics, Funnel & Cohorts (`/analytics`)](#32-analytics-funnel--cohorts-analytics)
+- [Complete API Reference & Example Outputs](#-complete-api-reference--example-outputs) · [**Deep-Dive Learning Index (`LearnTopic/`)**](LearnTopic/README.md)
+  - [1. Health, Probes & Metrics](#1-health-probes--metrics) — [Guide](LearnTopic/01-health-probes-metrics.md)
+  - [2. Authentication & Sessions (`/auth`)](#2-authentication--sessions-auth) — [Guide](LearnTopic/02-auth-sessions.md)
+  - [3. Multi-Factor Authentication (`/mfa`)](#3-multi-factor-authentication-mfa) — [Guide](LearnTopic/03-mfa-totp.md)
+  - [4. API Keys (`/api-keys`)](#4-api-keys-api-keys) — [Guide](LearnTopic/04-api-keys.md)
+  - [5. Users, Addresses & GDPR Privacy (`/users`)](#5-users-addresses--gdpr-privacy-users) — [Guide](LearnTopic/05-users-gdpr-privacy.md)
+  - [6. Products, Variants, Wholesale & Discovery (`/products`)](#6-products-variants-wholesale--discovery-products) — [Guide](LearnTopic/06-products-discovery.md)
+  - [7. Product Q&A (`/products/:productId/questions`)](#7-product-qa-productsproductidquestions) — [Guide](LearnTopic/07-product-qa.md)
+  - [8. Reviews (`/reviews` & `/products/:productId/reviews`)](#8-reviews-reviews--productsproductidreviews) — [Guide](LearnTopic/08-reviews.md)
+  - [9. Categories (`/categories`)](#9-categories-categories) — [Guide](LearnTopic/09-categories.md)
+  - [10. Shopping Cart (`/cart`)](#10-shopping-cart-cart) — [Guide](LearnTopic/10-shopping-cart.md)
+  - [11. Wishlist (`/wishlist`)](#11-wishlist-wishlist) — [Guide](LearnTopic/11-wishlist.md)
+  - [12. Orders, Shipping Quotes, Reservations & Invoices (`/orders`)](#12-orders-shipping-quotes-reservations--invoices-orders) — [Guide](LearnTopic/12-orders-reservations-invoices.md)
+  - [13. Payments & Stripe Webhooks (`/payments`)](#13-payments--stripe-webhooks-payments) — [Guide](LearnTopic/13-payments-stripe-webhooks.md)
+  - [14. Returns & Refunds RMA (`/returns`)](#14-returns--refunds-rma-returns) — [Guide](LearnTopic/14-returns-rma.md)
+  - [15. Notifications & Preferences (`/notifications`)](#15-notifications--preferences-notifications) — [Guide](LearnTopic/15-notifications.md)
+  - [16. Store Credit / Wallet (`/wallet`)](#16-store-credit--wallet-wallet) — [Guide](LearnTopic/16-wallet-store-credit.md)
+  - [17. Back-in-Stock & Price-Drop Alerts (`/alerts`)](#17-back-in-stock--price-drop-alerts-alerts) — [Guide](LearnTopic/17-stock-price-alerts.md)
+  - [18. Multi-Vendor Marketplace (`/sellers`)](#18-multi-vendor-marketplace-sellers) — [Guide](LearnTopic/18-multi-vendor-marketplace.md)
+  - [19. Coupons (`/coupons`)](#19-coupons-coupons) — [Guide](LearnTopic/19-coupons.md)
+  - [20. Gift Cards (`/gift-cards`)](#20-gift-cards-gift-cards) — [Guide](LearnTopic/20-gift-cards.md)
+  - [21. Loyalty Rewards (`/loyalty`)](#21-loyalty-rewards-loyalty) — [Guide](LearnTopic/21-loyalty-rewards.md)
+  - [22. Flash Sales (`/flash-sales`)](#22-flash-sales-flash-sales) — [Guide](LearnTopic/22-flash-sales.md)
+  - [23. Product Bundles (`/bundles`)](#23-product-bundles-bundles) — [Guide](LearnTopic/23-product-bundles.md)
+  - [24. Auto-Reorder Subscriptions (`/subscriptions`)](#24-auto-reorder-subscriptions-subscriptions) — [Guide](LearnTopic/24-subscriptions.md)
+  - [25. Bulk CSV/JSON Import & Export (`/bulk`)](#25-bulk-csvjson-import--export-bulk) — [Guide](LearnTopic/25-bulk-import-export.md)
+  - [26. Feature Flags (`/feature-flags`)](#26-feature-flags-feature-flags) — [Guide](LearnTopic/26-feature-flags.md)
+  - [27. Multi-Currency (`/currencies`)](#27-multi-currency-currencies) — [Guide](LearnTopic/27-multi-currency.md)
+  - [28. Regional Tax Rules (`/tax-rules`)](#28-regional-tax-rules-tax-rules) — [Guide](LearnTopic/28-regional-tax-rules.md)
+  - [29. Support Tickets & Disputes (`/tickets`)](#29-support-tickets--disputes-tickets) — [Guide](LearnTopic/29-support-tickets.md)
+  - [30. Outbound Webhooks (`/webhooks`)](#30-outbound-webhooks-webhooks) — [Guide](LearnTopic/30-outbound-webhooks.md)
+  - [31. Audit Logs (`/audit-logs`)](#31-audit-logs-audit-logs) — [Guide](LearnTopic/31-audit-logs.md)
+  - [32. Analytics, Funnel & Cohorts (`/analytics`)](#32-analytics-funnel--cohorts-analytics) — [Guide](LearnTopic/32-analytics-funnel-cohorts.md)
 - [Database Models](#-database-models)
 - [Real-time (WebSockets)](#-real-time-websockets)
 - [Background Jobs](#-background-jobs)
@@ -127,6 +127,7 @@
 
 ```text
 ecommerce-backend/
+├── LearnTopic/                  # 32 deep-dive architecture & implementation guides + README.md
 ├── scripts/
 │   ├── seed.js                  # Seed sample data
 │   ├── createAdmin.js           # Interactive admin creator
@@ -241,6 +242,8 @@ npm run dev           # Starts server on http://localhost:5000
 
 ### 1. Health, Probes & Metrics
 
+> **Deep Dive Guide:** [How Health Probes & Metrics work internally](LearnTopic/01-health-probes-metrics.md)
+
 | Method | Endpoint | Access | Use |
 |--------|----------|--------|-----|
 | `GET` | `/health` & `/api/v1/health` & `/api/v1/health/live` & `/health/live` | Public | Fast Kubernetes/Docker liveness probe with process uptime and memory usage |
@@ -286,6 +289,8 @@ http_requests_total{method="GET",route="/api/v1/products",status_code="200"} 18
 ---
 
 ### 2. Authentication & Sessions (`/auth`)
+
+> **Deep Dive Guide:** [How Authentication & Session Rotation work internally](LearnTopic/02-auth-sessions.md)
 
 | Method | Endpoint | Access | Use |
 |--------|----------|--------|-----|
@@ -352,6 +357,8 @@ http_requests_total{method="GET",route="/api/v1/products",status_code="200"} 18
 
 ### 3. Multi-Factor Authentication (`/mfa`)
 
+> **Deep Dive Guide:** [How Offline TOTP MFA & Backup Codes work internally](LearnTopic/03-mfa-totp.md)
+
 | Method | Endpoint | Access | Use |
 |--------|----------|--------|-----|
 | `POST` | `/mfa/verify` | Public (`mfaToken`) | Complete step-2 of MFA login using a 6-digit `totpCode` or one-time `backupCode` |
@@ -402,6 +409,8 @@ http_requests_total{method="GET",route="/api/v1/products",status_code="200"} 18
 
 ### 4. API Keys (`/api-keys`)
 
+> **Deep Dive Guide:** [How Scoped Machine API Keys work internally](LearnTopic/04-api-keys.md)
+
 | Method | Endpoint | Access | Use |
 |--------|----------|--------|-----|
 | `GET` | `/api-keys` | 🔒 | List all API keys created by the current user (prefixes only, never plaintext secrets) |
@@ -438,6 +447,8 @@ http_requests_total{method="GET",route="/api/v1/products",status_code="200"} 18
 ---
 
 ### 5. Users, Addresses & GDPR Privacy (`/users`)
+
+> **Deep Dive Guide:** [How User Management & GDPR Export/Erasure work internally](LearnTopic/05-users-gdpr-privacy.md)
 
 | Method | Endpoint | Access | Use |
 |--------|----------|--------|-----|
@@ -509,6 +520,8 @@ http_requests_total{method="GET",route="/api/v1/products",status_code="200"} 18
 ---
 
 ### 6. Products, Variants, Wholesale & Discovery (`/products`)
+
+> **Deep Dive Guide:** [How Variants, $facet Search, Autocomplete & Recommendations work internally](LearnTopic/06-products-discovery.md)
 
 Supports `?lang=es` (or `Accept-Language`) for localized `translations` and `?currency=EUR` (or `X-Currency`) for converted `displayPrice`.
 
@@ -606,6 +619,8 @@ Supports `?lang=es` (or `Accept-Language`) for localized `translations` and `?cu
 
 ### 7. Product Q&A (`/products/:productId/questions`)
 
+> **Deep Dive Guide:** [How Product Q&A & Verified Buyer Badges work internally](LearnTopic/07-product-qa.md)
+
 | Method | Endpoint | Access | Use |
 |--------|----------|--------|-----|
 | `GET` | `/products/:productId/questions` | Public | List Q&A threads for a product (sorted by `helpfulCount` then newest) |
@@ -640,6 +655,8 @@ Supports `?lang=es` (or `Accept-Language`) for localized `translations` and `?cu
 
 ### 8. Reviews (`/reviews` & `/products/:productId/reviews`)
 
+> **Deep Dive Guide:** [How Reviews & Automatic Rating Recalculation work internally](LearnTopic/08-reviews.md)
+
 | Method | Endpoint | Access | Use |
 |--------|----------|--------|-----|
 | `GET` | `/products/:productId/reviews` or `/reviews` | Public | List reviews for a product (or all reviews) |
@@ -663,6 +680,8 @@ Supports `?lang=es` (or `Accept-Language`) for localized `translations` and `?cu
 
 ### 9. Categories (`/categories`)
 
+> **Deep Dive Guide:** [How Category Trees, Redis Cache & Localization work internally](LearnTopic/09-categories.md)
+
 | Method | Endpoint | Access | Use |
 |--------|----------|--------|-----|
 | `GET` | `/categories` | Public | List active categories (supports `?format=tree` and `?lang=es` localization, cached 1h) |
@@ -683,6 +702,8 @@ Supports `?lang=es` (or `Accept-Language`) for localized `translations` and `?cu
 ---
 
 ### 10. Shopping Cart (`/cart`)
+
+> **Deep Dive Guide:** [How Live Cart Price Sync & Stock Capping work internally](LearnTopic/10-shopping-cart.md)
 
 | Method | Endpoint | Access | Use |
 |--------|----------|--------|-----|
@@ -711,6 +732,8 @@ Supports `?lang=es` (or `Accept-Language`) for localized `translations` and `?cu
 
 ### 11. Wishlist (`/wishlist`)
 
+> **Deep Dive Guide:** [How Wishlist Sets & Move-to-Cart work internally](LearnTopic/11-wishlist.md)
+
 | Method | Endpoint | Access | Use |
 |--------|----------|--------|-----|
 | `GET` | `/wishlist` | 🔒 | Fetch saved published products |
@@ -730,6 +753,8 @@ Supports `?lang=es` (or `Accept-Language`) for localized `translations` and `?cu
 ---
 
 ### 12. Orders, Shipping Quotes, Reservations & Invoices (`/orders`)
+
+> **Deep Dive Guide:** [How Idempotency, 15m Stock Reservations & PDF Invoices work internally](LearnTopic/12-orders-reservations-invoices.md)
 
 | Method | Endpoint | Access | Use |
 |--------|----------|--------|-----|
@@ -821,6 +846,8 @@ Supports `?lang=es` (or `Accept-Language`) for localized `translations` and `?cu
 
 ### 13. Payments & Stripe Webhooks (`/payments`)
 
+> **Deep Dive Guide:** [How PaymentIntents & Raw-Body Stripe Webhooks work internally](LearnTopic/13-payments-stripe-webhooks.md)
+
 | Method | Endpoint | Access | Use |
 |--------|----------|--------|-----|
 | `POST` | `/payments/create-intent` | 🔒 | Create Stripe PaymentIntent for an unpaid order (supports `Idempotency-Key`, amount always read from DB) |
@@ -844,6 +871,8 @@ Supports `?lang=es` (or `Accept-Language`) for localized `translations` and `?cu
 ---
 
 ### 14. Returns & Refunds RMA (`/returns`)
+
+> **Deep Dive Guide:** [How RMA Approvals, Restocking & Refunds work internally](LearnTopic/14-returns-rma.md)
 
 *(Customers submit return requests via `POST /api/v1/orders/:orderId/returns`.)*
 
@@ -871,6 +900,8 @@ Supports `?lang=es` (or `Accept-Language`) for localized `translations` and `?cu
 ---
 
 ### 15. Notifications & Preferences (`/notifications`)
+
+> **Deep Dive Guide:** [How Notification Preferences & Socket.IO Delivery work internally](LearnTopic/15-notifications.md)
 
 | Method | Endpoint | Access | Use |
 |--------|----------|--------|-----|
@@ -910,6 +941,8 @@ Supports `?lang=es` (or `Accept-Language`) for localized `translations` and `?cu
 
 ### 16. Store Credit / Wallet (`/wallet`)
 
+> **Deep Dive Guide:** [How Atomic Wallet Balances & Ledgers work internally](LearnTopic/16-wallet-store-credit.md)
+
 | Method | Endpoint | Access | Use |
 |--------|----------|--------|-----|
 | `GET` | `/wallet` | 🔒 | Get (or lazily initialize) authenticated user's wallet balance |
@@ -943,6 +976,8 @@ Supports `?lang=es` (or `Accept-Language`) for localized `translations` and `?cu
 
 ### 17. Back-in-Stock & Price-Drop Alerts (`/alerts`)
 
+> **Deep Dive Guide:** [How Event-Driven Stock & Price Alerts work internally](LearnTopic/17-stock-price-alerts.md)
+
 | Method | Endpoint | Access | Use |
 |--------|----------|--------|-----|
 | `GET` | `/alerts` | 🔒 | List active product/variant alert subscriptions |
@@ -963,6 +998,8 @@ Supports `?lang=es` (or `Accept-Language`) for localized `translations` and `?cu
 ---
 
 ### 18. Multi-Vendor Marketplace (`/sellers`)
+
+> **Deep Dive Guide:** [How SubOrder Splitting, Commissions & Seller Payouts work internally](LearnTopic/18-multi-vendor-marketplace.md)
 
 | Method | Endpoint | Access | Use |
 |--------|----------|--------|-----|
@@ -1002,6 +1039,8 @@ Supports `?lang=es` (or `Accept-Language`) for localized `translations` and `?cu
 
 ### 19. Coupons (`/coupons`)
 
+> **Deep Dive Guide:** [How Coupon Rules & Usage Limits work internally](LearnTopic/19-coupons.md)
+
 | Method | Endpoint | Access | Use |
 |--------|----------|--------|-----|
 | `POST` | `/coupons/validate` | 🔒 | Check coupon validity and preview discount for an `orderAmount` |
@@ -1022,6 +1061,8 @@ Supports `?lang=es` (or `Accept-Language`) for localized `translations` and `?cu
 ---
 
 ### 20. Gift Cards (`/gift-cards`)
+
+> **Deep Dive Guide:** [How Atomic Gift Card Redemptions & Partial Checkout work internally](LearnTopic/20-gift-cards.md)
 
 | Method | Endpoint | Access | Use |
 |--------|----------|--------|-----|
@@ -1044,6 +1085,8 @@ Supports `?lang=es` (or `Accept-Language`) for localized `translations` and `?cu
 ---
 
 ### 21. Loyalty Rewards (`/loyalty`)
+
+> **Deep Dive Guide:** [How Loyalty Earning, Tiers & Clawbacks work internally](LearnTopic/21-loyalty-rewards.md)
 
 | Method | Endpoint | Access | Use |
 |--------|----------|--------|-----|
@@ -1068,6 +1111,8 @@ Supports `?lang=es` (or `Accept-Language`) for localized `translations` and `?cu
 
 ### 22. Flash Sales (`/flash-sales`)
 
+> **Deep Dive Guide:** [How Flash Sale Windows & Atomic Quotas work internally](LearnTopic/22-flash-sales.md)
+
 | Method | Endpoint | Access | Use |
 |--------|----------|--------|-----|
 | `GET` | `/flash-sales/active` | Public | List currently running flash sales with sale prices and remaining quota (cached 60s) |
@@ -1090,6 +1135,8 @@ Supports `?lang=es` (or `Accept-Language`) for localized `translations` and `?cu
 
 ### 23. Product Bundles (`/bundles`)
 
+> **Deep Dive Guide:** [How Bundle Savings & Component Stock Checks work internally](LearnTopic/23-product-bundles.md)
+
 | Method | Endpoint | Access | Use |
 |--------|----------|--------|-----|
 | `GET` | `/bundles` | Public | List published product bundles with computed `regularTotal`, `savingsAmount`, and `savingsPercent` |
@@ -1111,6 +1158,8 @@ Supports `?lang=es` (or `Accept-Language`) for localized `translations` and `?cu
 ---
 
 ### 24. Auto-Reorder Subscriptions (`/subscriptions`)
+
+> **Deep Dive Guide:** [How Cron Renewals & Failure Circuit-Breakers work internally](LearnTopic/24-subscriptions.md)
 
 *(Gated by dynamic feature flag `subscriptions` on creation and immediate execution.)*
 
@@ -1138,6 +1187,8 @@ Supports `?lang=es` (or `Accept-Language`) for localized `translations` and `?cu
 
 ### 25. Bulk CSV/JSON Import & Export (`/bulk`)
 
+> **Deep Dive Guide:** [How RFC-4180 CSV Parsing & SKU Upsert Import work internally](LearnTopic/25-bulk-import-export.md)
+
 | Method | Endpoint | Access | Use |
 |--------|----------|--------|-----|
 | `POST` | `/bulk/products/import` | 👑 / 🏪 | Bulk import/upsert products via CSV/JSON file upload (`file`) or body (`csv` string / `products` array, up to 500 rows) |
@@ -1160,6 +1211,8 @@ Supports `?lang=es` (or `Accept-Language`) for localized `translations` and `?cu
 
 ### 26. Feature Flags (`/feature-flags`)
 
+> **Deep Dive Guide:** [How Percentage Rollouts & requireFeature Guards work internally](LearnTopic/26-feature-flags.md)
+
 | Method | Endpoint | Access | Use |
 |--------|----------|--------|-----|
 | `GET` | `/feature-flags` | Public (optionalAuth) | List evaluated feature flags for the caller (`?raw=true` for full admin rules) |
@@ -1179,6 +1232,8 @@ Supports `?lang=es` (or `Accept-Language`) for localized `translations` and `?cu
 ---
 
 ### 27. Multi-Currency (`/currencies`)
+
+> **Deep Dive Guide:** [How Layered Free FX API Sync & Overrides work internally](LearnTopic/27-multi-currency.md)
 
 | Method | Endpoint | Access | Use |
 |--------|----------|--------|-----|
@@ -1200,6 +1255,8 @@ Supports `?lang=es` (or `Accept-Language`) for localized `translations` and `?cu
 
 ### 28. Regional Tax Rules (`/tax-rules`)
 
+> **Deep Dive Guide:** [How State -> Country -> Default Tax Precedence works internally](LearnTopic/28-regional-tax-rules.md)
+
 | Method | Endpoint | Access | Use |
 |--------|----------|--------|-----|
 | `POST` | `/tax-rules/preview` | Public | Preview resolved tax rule and `taxAmount` for `{ itemsPrice, shippingAddress }` |
@@ -1219,6 +1276,8 @@ Supports `?lang=es` (or `Accept-Language`) for localized `translations` and `?cu
 ---
 
 ### 29. Support Tickets & Disputes (`/tickets`)
+
+> **Deep Dive Guide:** [How Ticket Threads & Status Transitions work internally](LearnTopic/29-support-tickets.md)
 
 | Method | Endpoint | Access | Use |
 |--------|----------|--------|-----|
@@ -1246,6 +1305,8 @@ Supports `?lang=es` (or `Accept-Language`) for localized `translations` and `?cu
 
 ### 30. Outbound Webhooks (`/webhooks`)
 
+> **Deep Dive Guide:** [How HMAC-SHA256 Signing & BullMQ Webhook Retries work internally](LearnTopic/30-outbound-webhooks.md)
+
 | Method | Endpoint | Access | Use |
 |--------|----------|--------|-----|
 | `POST` | `/webhooks` | 🔒 | Register an outbound webhook endpoint and receive its HMAC-SHA256 signing `secret` |
@@ -1269,6 +1330,8 @@ Supports `?lang=es` (or `Accept-Language`) for localized `translations` and `?cu
 
 ### 31. Audit Logs (`/audit-logs`)
 
+> **Deep Dive Guide:** [How Non-Blocking Audit Capture & Secret Redaction work internally](LearnTopic/31-audit-logs.md)
+
 | Method | Endpoint | Access | Use |
 |--------|----------|--------|-----|
 | `GET` | `/audit-logs` | 👑 | Query immutable security/admin audit trail (`?action=&userId=&statusCode=&from=&to=`) |
@@ -1288,6 +1351,8 @@ Supports `?lang=es` (or `Accept-Language`) for localized `translations` and `?cu
 ---
 
 ### 32. Analytics, Funnel & Cohorts (`/analytics`)
+
+> **Deep Dive Guide:** [How $facet KPIs, Funnels & Cohort Retention work internally](LearnTopic/32-analytics-funnel-cohorts.md)
 
 | Method | Endpoint | Access | Use |
 |--------|----------|--------|-----|
