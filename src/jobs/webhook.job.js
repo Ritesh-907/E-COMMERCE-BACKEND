@@ -34,12 +34,14 @@ function getRedisConnection() {
 }
 
 const connection = getRedisConnection();
+const queuePrefix = process.env.BULLMQ_PREFIX || "bullmq";
 
 let webhookQueue = null;
 
 if (process.env.NODE_ENV !== "test") {
   webhookQueue = new Queue("webhook-queue", {
     connection,
+    prefix: queuePrefix,
     defaultJobOptions: {
       attempts: 5,
       backoff: {
@@ -73,6 +75,7 @@ function startWebhookWorker() {
     },
     {
       connection,
+      prefix: queuePrefix,
       concurrency: 10,
     }
   );

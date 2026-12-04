@@ -93,9 +93,12 @@ Run these first to confirm MongoDB, Redis, Swagger, and metrics are up.
 | 2.8 | `GET` | `{{baseUrl}}/health/ready` | Versioned K8s readiness | `200 OK` |
 | 2.9 | `GET` | `{{baseUrl}}/health/deep` | Deprecated readiness check | Check `Deprecation` & `Sunset` headers |
 | 2.10 | `GET` | `{{baseUrl}}/health/metrics` | Versioned Prometheus metrics | `200 OK` `text/plain` |
-| 2.11 | `GET` | `{{baseUrl}}/docs` | Swagger UI (in browser) | Available when `NODE_ENV !== "production"` |
-| 2.12 | `GET` | `{{baseUrl}}/docs.json` | OpenAPI JSON spec | Importable into Postman |
-| 2.13 | `GET` | `{{baseUrl}}/docs.yaml` | OpenAPI YAML spec | `200 OK` |
+| 2.11 | `GET` | `{{baseUrl}}/docs` | Full Swagger UI (in browser) | Available when `NODE_ENV !== "production"` |
+| 2.12 | `GET` | `{{baseUrl}}/docs/user` | Customer / User Swagger UI | Filtered to public & customer APIs (`docs/user.json`) |
+| 2.13 | `GET` | `{{baseUrl}}/docs/seller` | Seller Swagger UI | Filtered to seller & catalog APIs (`docs/seller.json`) |
+| 2.14 | `GET` | `{{baseUrl}}/docs/admin` | Admin Swagger UI | Filtered to admin operations (`docs/admin.json`) |
+| 2.15 | `GET` | `{{baseUrl}}/docs.json` | OpenAPI JSON spec | Importable into Postman |
+| 2.16 | `GET` | `{{baseUrl}}/docs.yaml` | OpenAPI YAML spec | `200 OK` |
 
 ---
 

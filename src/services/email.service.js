@@ -25,7 +25,8 @@ const logger = require("../utils/logger");
 
 const STORE_NAME = "MyStore";
 const BRAND_COLOR = "#4F46E5"; // indigo-600
-const FROM = `"${STORE_NAME}" <${process.env.EMAIL_FROM || "noreply@mystore.com"}>`;
+const FROM_EMAIL = process.env.EMAIL_FROM || process.env.SMTP_FROM || "noreply@mystore.com";
+const FROM = `"${STORE_NAME}" <${FROM_EMAIL}>`;
 
 // ── Transporter ───────────────────────────────────────────────────────────────
 
@@ -37,6 +38,9 @@ const transporter = nodemailer.createTransport({
     user: process.env.SMTP_USER,
     pass: process.env.SMTP_PASS,
   },
+  connectionTimeout: 10_000,
+  greetingTimeout: 10_000,
+  socketTimeout: 15_000,
 });
 
 // ── Base sender ───────────────────────────────────────────────────────────────
@@ -48,6 +52,9 @@ const transporter = nodemailer.createTransport({
  * @param {{ to: string, subject: string, html: string }} options
  */
 async function sendEmail({ to, subject, html }) {
+  if (!process.env.SMTP_HOST) {
+    throw new Error("SMTP_HOST is not configured in environment variables.");
+  }
   const info = await transporter.sendMail({ from: FROM, to, subject, html });
   logger.info("Email sent", { to, subject, messageId: info.messageId });
   return info;
@@ -185,6 +192,7 @@ async function sendVerificationEmail(user, rawToken) {
       to: user.email,
       error: err.message,
     });
+    throw err;
   }
 }
 
@@ -222,6 +230,7 @@ async function sendPasswordResetEmail(user, rawToken) {
       to: user.email,
       error: err.message,
     });
+    throw err;
   }
 }
 
@@ -277,7 +286,7 @@ async function sendOrderConfirmation(user, order) {
       </table>
 
       <p><strong>Shipping to:</strong><br/>
-        ${addr.street || ""}, ${addr.city || ""}, ${addr.state || ""} ${addr.postalCode || ""}, ${addr.country || ""}
+        ${addr.street || ""}, ${addr.city || ""}, ${addr.state || ""} ${addr.zip || addr.postalCode || ""}, ${addr.country || ""}
       </p>
       ${
         order.estimatedDelivery
@@ -296,6 +305,7 @@ async function sendOrderConfirmation(user, order) {
       to: user.email,
       error: err.message,
     });
+    throw err;
   }
 }
 
@@ -353,6 +363,7 @@ async function sendOrderStatusUpdate(user, order) {
       to: user.email,
       error: err.message,
     });
+    throw err;
   }
 }
 
@@ -396,6 +407,7 @@ async function sendWelcomeEmail(user) {
       to: user.email,
       error: err.message,
     });
+    throw err;
   }
 }
 
@@ -454,6 +466,7 @@ async function sendLowStockAlert(adminEmail, products) {
       to: adminEmail,
       error: err.message,
     });
+    throw err;
   }
 }
 
@@ -507,6 +520,7 @@ async function sendSecurityAlertEmail(user, action, note = "") {
       to: user.email,
       error: err.message,
     });
+    throw err;
   }
 }
 
@@ -540,6 +554,7 @@ async function sendAccountDeactivatedEmail(user) {
       to: user.email,
       error: err.message,
     });
+    throw err;
   }
 }
 async function sendOrderReceived(user, order) {
@@ -624,7 +639,7 @@ async function sendOrderReceived(user, order) {
         ${addr.street || ""},
         ${addr.city || ""},
         ${addr.state || ""},
-        ${addr.postalCode || ""},
+        ${addr.zip || addr.postalCode || ""},
         ${addr.country || ""}
       </p>
 
@@ -653,6 +668,7 @@ async function sendOrderReceived(user, order) {
       to: user.email,
       error: err.message,
     });
+    throw err;
   }
 }
 // async function sendSellerSaleNotification(seller, order, soldItems) {

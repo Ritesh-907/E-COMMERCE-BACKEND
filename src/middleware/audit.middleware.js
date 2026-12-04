@@ -69,7 +69,8 @@ const auditLog = (action) => (req, res, next) => {
         path:       req.originalUrl,
         statusCode: res.statusCode,
         success:    res.statusCode >= 200 && res.statusCode < 400,
-        timestamp:  new Date().toISOString(),
+        timestamp:  logger.getISTTimestamp(),
+        timezone:   'IST (+05:30)',
         // Include sanitised body for mutating operations to aid investigations
         // Skip for GET — body is always empty
         ...(req.method !== 'GET' && { body: sanitiseBody(req.body) }),

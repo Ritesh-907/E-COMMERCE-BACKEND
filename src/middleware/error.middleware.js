@@ -148,6 +148,17 @@ function errorHandler(err, req, res, next) {
   if (error.name  === 'TokenExpiredError')   error = handleJwtExpiredError();
   if (error instanceof multer.MulterError)   error = handleMulterError(error);
 
+  // Attach structured error details for the HTTP access logger
+  res.locals._error = {
+    name: error.name,
+    message: error.message,
+    code: error.code || null,
+    statusCode: error.statusCode,
+    isOperational: Boolean(error.isOperational),
+    ...(error.errors ? { errors: error.errors } : {}),
+    stack: error.stack,
+  };
+
   // ── Log server errors (5xx) ───────────────────────────────────────────────
 
   if (error.statusCode >= 500) {

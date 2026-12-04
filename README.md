@@ -64,6 +64,7 @@
 - [Middleware Pipeline](#-middleware-pipeline)
 - [Testing](#-testing)
 - [API Documentation (Swagger)](#-api-documentation-swagger)
+- [Server Logs & Terminal Queries](#-server-logs--terminal-queries)
 
 ---
 
@@ -1387,6 +1388,60 @@ npm test -- --forceExit
 
 ## 📚 API Documentation (Swagger)
 
-- **Swagger UI** (non-production): `http://localhost:5000/api/v1/docs`
+- **All Endpoints Swagger UI** (non-production): `http://localhost:5000/api/v1/docs`
+- **User / Customer Swagger UI**: `http://localhost:5000/api/v1/docs/user` (`.../user.json`)
+- **Seller Swagger UI**: `http://localhost:5000/api/v1/docs/seller` (`.../seller.json`)
+- **Admin Swagger UI**: `http://localhost:5000/api/v1/docs/admin` (`.../admin.json`)
 - **OpenAPI JSON**: `http://localhost:5000/api/v1/docs.json`
 - **OpenAPI YAML**: [`src/docs/openapi.yaml`](src/docs/openapi.yaml)
+
+---
+
+## 📝 Server Logs & Terminal Queries
+
+All server application logs and HTTP endpoint hits are written as **single-line JSON** with **IST (`+05:30`)** timestamps into separate environment-specific files inside `logs/` (with sensitive fields like passwords, JWTs, cookies, and authorization headers automatically masked as `[REDACTED]`):
+
+| Environment | API Endpoint Hits | All App Logs | Errors Only (`error` & `5xx`) |
+|-------------|-------------------|--------------|-------------------------------|
+| **Development** (`NODE_ENV=development`) | `logs/dev-access.log` | `logs/dev-combined.log` | `logs/dev-error.log` |
+| **Production** (`NODE_ENV=production`) | `logs/prod-access.log` | `logs/prod-combined.log` | `logs/prod-error.log` |
+
+Each HTTP entry records `timestamp`, `timezone`, `env`, `requestId`, `request` (`method`, `url`, `route`, `ip`, `headers`, `query`, `params`, `body`), `user` (`id`, `email`, `role`), `response` (`statusCode`, `durationMs`, `contentLength`, `headers`, `body`), and `error` details on failures.
+
+### Query Logs by Month, Date, or Time (Terminal)
+
+Using the PowerShell helper [`scripts/logs.ps1`](scripts/logs.ps1) or [`scripts/queryLogs.js`](scripts/queryLogs.js) (`npm run logs`):
+
+```powershell
+# By month (YYYY-MM)
+.\scripts\logs.ps1 -Month 2026-12
+npm run logs -- --month 2026-12
+
+# By exact date (YYYY-MM-DD, today, or yesterday)
+.\scripts\logs.ps1 -Date 2026-12-04
+.\scripts\logs.ps1 -Date today -Summary
+npm run logs -- --date yesterday --type combined
+
+# By IST time prefix or time range (HH:mm or HH:mm:ss)
+.\scripts\logs.ps1 -Date 2026-12-04 -Time 17:53
+.\scripts\logs.ps1 -Date 2026-12-04 -From 17:50 -To 18:10
+npm run logs -- --date 2026-12-04 --from 17:50 --to 18:10
+
+# Filter by environment, log type, HTTP status, method, URL, or search text
+.\scripts\logs.ps1 -Env prod -Type access -Status 5xx -Tail 20
+.\scripts\logs.ps1 -Env dev -Type error -Month 2026-12
+.\scripts\logs.ps1 -Date today -Url /orders -Search invoice
+
+# View all available options
+node scripts/queryLogs.js --help
+```
+
+Or using native PowerShell commands directly:
+
+```powershell
+# Match a specific date/hour prefix in IST
+Get-Content logs\dev-access.log | Select-String '"timestamp":"2026-12-04T17:'
+
+# Parse JSON entries in PowerShell
+Get-Content logs\dev-access.log | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.timestamp -like '2026-12-04T17:*' }
+```

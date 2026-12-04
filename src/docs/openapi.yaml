@@ -607,6 +607,29 @@ paths:
         "400":
           description: Token invalid or expired
 
+  /auth/resend-verification:
+    post:
+      tags: [Auth]
+      summary: Resend email verification link for an unverified account
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: john@example.com
+      responses:
+        "200":
+          description: Generic success message (prevents email enumeration)
+        "422":
+          description: Invalid email format
+
   /auth/google:
     get:
       tags: [Auth]
@@ -2039,9 +2062,66 @@ paths:
       tags: [Currencies]
       summary: Convert an amount between currencies
       security: []
+      parameters:
+        - in: query
+          name: amount
+          required: true
+          schema: { type: number, example: 100 }
+        - in: query
+          name: from
+          schema: { type: string, default: USD }
+        - in: query
+          name: to
+          schema: { type: string, default: EUR }
       responses:
         "200":
           description: Converted amount
+
+  /currencies/admin/sync:
+    post:
+      tags: [Currencies]
+      summary: 🔒 Admin — sync live exchange rates from free API into MongoDB
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                overwriteManual:
+                  type: boolean
+                  default: false
+                codes:
+                  type: array
+                  items: { type: string }
+      responses:
+        "200":
+          description: Live currency rates synced
+
+  /currencies/admin/{code}:
+    put:
+      tags: [Currencies]
+      summary: 🔒 Admin — create or manually override a currency rate
+      parameters:
+        - in: path
+          name: code
+          required: true
+          schema: { type: string, example: EUR }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rate]
+              properties:
+                name: { type: string, example: Euro }
+                symbol: { type: string, example: € }
+                rate: { type: number, example: 0.92 }
+                isActive: { type: boolean, default: true }
+      responses:
+        "200":
+          description: Currency rate updated
 
   /tax-rules/preview:
     post:
