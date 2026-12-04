@@ -116,6 +116,19 @@ function startEmailWorker() {
         case "accountDeactivated":
           return emailService.sendAccountDeactivatedEmail(data.user);
 
+        case "backInStock":
+          return emailService.sendBackInStockEmail(data.user, data.product);
+
+        case "priceDrop":
+          return emailService.sendPriceDropEmail(
+            data.user,
+            data.product,
+            data.oldPrice
+          );
+
+        case "abandonedCart":
+          return emailService.sendAbandonedCartEmail(data.user, data.cart);
+
         default:
           throw new Error(`Unknown email job type: "${type}"`);
       }

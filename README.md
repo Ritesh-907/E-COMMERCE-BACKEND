@@ -5,12 +5,13 @@
   <img src="https://img.shields.io/badge/Redis-7.x-DC382D?style=for-the-badge&logo=redis&logoColor=white" alt="Redis" />
   <img src="https://img.shields.io/badge/Stripe-12.x-635BFF?style=for-the-badge&logo=stripe&logoColor=white" alt="Stripe" />
   <img src="https://img.shields.io/badge/Socket.IO-4.x-010101?style=for-the-badge&logo=socketdotio&logoColor=white" alt="Socket.IO" />
+  <img src="https://img.shields.io/badge/BullMQ-6.x-FF6C37?style=for-the-badge" alt="BullMQ" />
   <img src="https://img.shields.io/badge/License-MIT-blue?style=for-the-badge" alt="License" />
 </p>
 
-# 🛒 Ecommerce Backend API
+# 🛒 E-Commerce Backend API
 
-> **Production-ready, feature-complete REST API** for a full-scale ecommerce platform. Built with Node.js, Express, MongoDB, Redis, Stripe, and Socket.IO — designed for performance, security, and real-time experiences.
+> **Enterprise-ready, multi-vendor e-commerce REST & WebSocket API** built with Node.js, Express, MongoDB, Redis, BullMQ, Stripe, and Socket.IO — featuring MFA, API keys, store credit wallets, checkout reservations & idempotency, multi-vendor sub-order splitting & payouts, faceted discovery, Q&A, gift cards, loyalty points, flash sales, bundles, multi-currency, regional tax rules, i18n, GDPR privacy tools, support tickets, and full observability.
 
 ---
 
@@ -20,59 +21,64 @@
 - [Tech Stack](#-tech-stack)
 - [Architecture](#-architecture)
 - [Project Structure](#-project-structure)
-- [Prerequisites](#-prerequisites)
-- [Getting Started](#-getting-started)
+- [Prerequisites & Getting Started](#-prerequisites--getting-started)
 - [Environment Variables](#-environment-variables)
 - [NPM Scripts](#-npm-scripts)
-- [API Reference](#-api-reference)
-  - [Authentication](#authentication)
-  - [Users](#users)
-  - [Products](#products)
-  - [Categories](#categories)
-  - [Orders](#orders)
-  - [Cart](#cart)
-  - [Reviews](#reviews)
-  - [Coupons](#coupons)
-  - [Payments](#payments)
-  - [Wishlist](#wishlist)
-  - [Analytics](#analytics)
-  - [Health Check](#health-check)
+- [Standard Response & Error Format](#-standard-response--error-format)
+- [Complete API Reference & Example Outputs](#-complete-api-reference--example-outputs)
+  - [1. Health, Probes & Metrics](#1-health-probes--metrics)
+  - [2. Authentication & Sessions (`/auth`)](#2-authentication--sessions-auth)
+  - [3. Multi-Factor Authentication (`/mfa`)](#3-multi-factor-authentication-mfa)
+  - [4. API Keys (`/api-keys`)](#4-api-keys-api-keys)
+  - [5. Users, Addresses & GDPR Privacy (`/users`)](#5-users-addresses--gdpr-privacy-users)
+  - [6. Products, Variants, Wholesale & Discovery (`/products`)](#6-products-variants-wholesale--discovery-products)
+  - [7. Product Q&A (`/products/:productId/questions`)](#7-product-qa-productsproductidquestions)
+  - [8. Reviews (`/reviews` & `/products/:productId/reviews`)](#8-reviews-reviews--productsproductidreviews)
+  - [9. Categories (`/categories`)](#9-categories-categories)
+  - [10. Shopping Cart (`/cart`)](#10-shopping-cart-cart)
+  - [11. Wishlist (`/wishlist`)](#11-wishlist-wishlist)
+  - [12. Orders, Shipping Quotes, Reservations & Invoices (`/orders`)](#12-orders-shipping-quotes-reservations--invoices-orders)
+  - [13. Payments & Stripe Webhooks (`/payments`)](#13-payments--stripe-webhooks-payments)
+  - [14. Returns & Refunds RMA (`/returns`)](#14-returns--refunds-rma-returns)
+  - [15. Notifications & Preferences (`/notifications`)](#15-notifications--preferences-notifications)
+  - [16. Store Credit / Wallet (`/wallet`)](#16-store-credit--wallet-wallet)
+  - [17. Back-in-Stock & Price-Drop Alerts (`/alerts`)](#17-back-in-stock--price-drop-alerts-alerts)
+  - [18. Multi-Vendor Marketplace (`/sellers`)](#18-multi-vendor-marketplace-sellers)
+  - [19. Coupons (`/coupons`)](#19-coupons-coupons)
+  - [20. Gift Cards (`/gift-cards`)](#20-gift-cards-gift-cards)
+  - [21. Loyalty Rewards (`/loyalty`)](#21-loyalty-rewards-loyalty)
+  - [22. Flash Sales (`/flash-sales`)](#22-flash-sales-flash-sales)
+  - [23. Product Bundles (`/bundles`)](#23-product-bundles-bundles)
+  - [24. Auto-Reorder Subscriptions (`/subscriptions`)](#24-auto-reorder-subscriptions-subscriptions)
+  - [25. Bulk CSV/JSON Import & Export (`/bulk`)](#25-bulk-csvjson-import--export-bulk)
+  - [26. Feature Flags (`/feature-flags`)](#26-feature-flags-feature-flags)
+  - [27. Multi-Currency (`/currencies`)](#27-multi-currency-currencies)
+  - [28. Regional Tax Rules (`/tax-rules`)](#28-regional-tax-rules-tax-rules)
+  - [29. Support Tickets & Disputes (`/tickets`)](#29-support-tickets--disputes-tickets)
+  - [30. Outbound Webhooks (`/webhooks`)](#30-outbound-webhooks-webhooks)
+  - [31. Audit Logs (`/audit-logs`)](#31-audit-logs-audit-logs)
+  - [32. Analytics, Funnel & Cohorts (`/analytics`)](#32-analytics-funnel--cohorts-analytics)
 - [Database Models](#-database-models)
-- [Authentication & Authorization](#-authentication--authorization)
-- [Middleware Pipeline](#-middleware-pipeline)
 - [Real-time (WebSockets)](#-real-time-websockets)
 - [Background Jobs](#-background-jobs)
-- [Caching Strategy](#-caching-strategy)
-- [File Uploads](#-file-uploads)
-- [Email Notifications](#-email-notifications)
-- [Error Handling](#-error-handling)
+- [Middleware Pipeline](#-middleware-pipeline)
 - [Testing](#-testing)
 - [API Documentation (Swagger)](#-api-documentation-swagger)
-- [Deployment](#-deployment)
-- [Contributing](#-contributing)
-- [License](#-license)
 
 ---
 
 ## ✨ Features
 
-| Category | Highlights |
-|----------|-----------|
-| **Auth** | JWT (access + refresh tokens), Google OAuth 2.0, email verification, password reset |
-| **Products** | Full CRUD, multi-image upload, featured products, related products, advanced filtering/search/pagination |
-| **Orders** | Complete order lifecycle with state machine, tracking numbers, admin management |
-| **Payments** | Stripe integration (PaymentIntent), webhook handling, admin refunds |
-| **Cart** | Persistent server-side cart, coupon application, stock validation |
-| **Reviews** | Star ratings, image uploads, likes, aggregate stats per product |
-| **Coupons** | Percentage & fixed discount, usage limits, date-range validity, stats |
-| **Wishlist** | Save items, move to cart |
-| **Categories** | Hierarchical tree structure, slugs, image support |
-| **Analytics** | Dashboard KPIs, revenue charts, top products/categories, user growth |
-| **Notifications** | Real-time (Socket.IO) + in-app notification center |
-| **Security** | Helmet, CORS, rate limiting, XSS/NoSQL injection protection, HPP |
-| **Performance** | Redis caching, Gzip/Brotli compression, API query features |
-| **Background Jobs** | Token cleanup, abandoned order handling, low-stock alerts, analytics pre-computation |
-| **Observability** | Winston structured logging, Morgan HTTP logs, audit trail middleware |
+| Domain | Capabilities |
+|--------|-------------|
+| **Auth & Security** | JWT access + httpOnly refresh tokens, multi-device session revocation, Google OAuth 2.0, TOTP MFA + backup codes, scoped machine API keys (`X-API-Key`), Helmet, XSS/NoSQL sanitization, HPP, Redis-backed rate limiting |
+| **Catalog & Discovery** | Products with multi-SKU variants, wholesale tiered bulk pricing (`bulkPricing`), `$facet` search with category/brand/price/rating/stock counts, prefix autocomplete, recently viewed tracking, co-purchase recommendations, product Q&A |
+| **Checkout & Payments** | Idempotency (`Idempotency-Key`), 15-minute atomic stock reservations (`StockReservation`), tiered/zone shipping quotes, Stripe PaymentIntents + webhooks, Store Credit Wallet (`Wallet` + `WalletTransaction`), Gift Cards, downloadable PDF/HTML/JSON invoices |
+| **Multi-Vendor Marketplace** | Seller KYC onboarding & public storefronts (`/sellers`), automatic per-seller `SubOrder` splitting, commission ledger, vendor fulfillment & parent order sync, Stripe Connect / Wallet payouts, seller analytics |
+| **Retention & Promotions** | Percentage/fixed coupons, scheduled Flash Sales with per-user & total quota limits, curated Product Bundles, Loyalty points & tiers (`bronze` → `platinum`), recurring Auto-Reorder Subscriptions, Abandoned Cart recovery |
+| **Global Commerce** | Multi-currency exchange rates (`?currency=EUR` / `X-Currency`), regional country/state VAT & sales tax rules (`TaxRule`), i18n translations on products & categories (`?lang=es` / `Accept-Language`) |
+| **Operations & Compliance** | Dynamic Feature Flags (`requireFeature`), Bulk CSV/JSON product import & catalog/order export, Support Tickets & order disputes, Outbound HMAC-SHA256 Webhooks, Audit Logs, GDPR portable data export & account anonymization |
+| **Observability & Jobs** | Kubernetes `/health/live` & `/health/ready`, Prometheus `/metrics`, BullMQ + Bull Board `/admin/queues`, Socket.IO real-time notifications & order chat, Winston correlation logs |
 
 ---
 
@@ -80,513 +86,1242 @@
 
 | Layer | Technology |
 |-------|-----------|
-| **Runtime** | Node.js 18+ |
-| **Framework** | Express 4.x |
+| **Runtime & Framework** | Node.js 18+, Express 4.x |
 | **Database** | MongoDB (Mongoose 7.x ODM) |
-| **Cache & Queue** | Redis (ioredis) + Bull queues |
-| **Authentication** | JWT (jsonwebtoken) + Passport.js (Google OAuth 2.0) |
-| **Payments** | Stripe SDK |
-| **File Storage** | Cloudinary / AWS S3 / Local (Multer) |
-| **Real-time** | Socket.IO 4.x |
-| **Email** | Nodemailer (SMTP — works with Mailtrap, SendGrid, SES, etc.) |
-| **Validation** | Joi |
-| **Logging** | Winston + Morgan |
-| **Scheduling** | node-cron |
-| **API Docs** | Swagger (OpenAPI 3.0) via swagger-jsdoc + swagger-ui-express |
-| **Testing** | Jest + Supertest |
-| **Security** | helmet, express-rate-limit, express-mongo-sanitize, xss-clean, hpp |
+| **Cache & Queues** | Redis (`ioredis`), BullMQ + `@bull-board/express`, `node-cron` |
+| **Payments** | Stripe SDK (`stripe`) + custom Wallet & Gift Card ledgers |
+| **Auth** | `jsonwebtoken`, `passport` (JWT + Google OAuth 2.0), `speakeasy` + `qrcode` (MFA), `bcryptjs` |
+| **Real-Time** | Socket.IO 4.x (`@socket.io/redis-adapter`) |
+| **Storage & Email** | Multer (memory), Cloudinary, AWS S3, Local fallback, Nodemailer |
+| **Docs & Monitoring** | OpenAPI 3.0 (`swagger-ui-express`, `js-yaml`), `prom-client`, `winston`, `morgan` |
+| **Testing** | Jest 29, Supertest, `mongodb-memory-server`, Faker |
 
 ---
 
 ## 🏗 Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                        Client (Browser / Mobile)            │
-│               REST API  ──────────  WebSocket (Socket.IO)   │
-└────────────┬────────────────────────────────┬───────────────┘
-             │                                │
-┌────────────▼────────────────────────────────▼───────────────┐
-│                      Express + HTTP Server                  │
-│  ┌──────────────────────────────────────────────────────┐   │
-│  │  Security │ Rate Limit │ Body Parse │ Auth │ Logger  │   │
-│  └──────────────────────────────────────────────────────┘   │
-│  ┌──────────────────────────────────────────────────────┐   │
-│  │                     API Routes (/api/v1)             │   │
-│  │  auth │ users │ products │ orders │ cart │ payments  │   │
-│  │  reviews │ categories │ coupons │ wishlist│analytics │   │
-│  └───────────────────────┬──────────────────────────────┘   │
-│                          │                                  │
-│  ┌───────────────────────▼──────────────────────────────┐   │
-│  │              Controllers → Services                  │   │
-│  └───────────────────────┬──────────────────────────────┘   │
-└──────────────────────────┼──────────────────────────────────┘
-                           │
-        ┌──────────────────┼──────────────────┐
-        │                  │                  │
-   ┌────▼─────┐    ┌───────▼──────┐   ┌──────▼──────┐
-   │ MongoDB  │    │    Redis     │   │   Stripe    │
-   │ (Primary │    │ (Cache, Rate │   │  (Payments) │
-   │  Store)  │    │  Limit, Jobs)│   │             │
-   └──────────┘    └──────────────┘   └─────────────┘
-                           │
-                   ┌───────▼──────┐
-                   │  Bull Queue  │
-                   │  (Email,     │
-                   │  Cleanup,    │
-                   │  Analytics)  │
-                   └──────────────┘
+┌───────────────────────────────────────────────────────────────────────────┐
+│                         Clients (Web / Mobile / Webhooks)                 │
+│                REST (/api/v1/*)         WebSocket (Socket.IO)             │
+└──────────────────────────┬──────────────────────────────┬─────────────────┘
+                           ▼                              ▼
+┌───────────────────────────────────────────────────────────────────────────┐
+│                    Express App & Middleware Pipeline                      │
+│  helmet → sanitize → gzip → cors → stripe raw / bulk json → locale →      │
+│  requestId → metrics → rateLimit → protect / optionalAuth → validate      │
+└──────────────────────────┬────────────────────────────────────────────────┘
+                           ▼
+┌───────────────────────────────────────────────────────────────────────────┐
+│             Controllers  ──►  Services  ──►  Mongoose Models              │
+│   EventBus (Redis Pub/Sub + EventEmitter)   BullMQ Workers & node-cron    │
+└───────────┬──────────────────────────┬─────────────────────────┬──────────┘
+            ▼                          ▼                         ▼
+       [MongoDB]                    [Redis]                  [Stripe]
 ```
 
 ---
 
 ## 📁 Project Structure
 
-```
+```text
 ecommerce-backend/
-├── scripts/                    # CLI utility scripts
-│   ├── seed.js                 #   Seed sample data (users, products, orders)
-│   ├── createAdmin.js          #   Create the first admin user interactively
-│   ├── resetDatabase.js        #   Drop all collections (development only)
-│   └── backFillEmail.js        #   Backfill missing email fields
-│
+├── scripts/
+│   ├── seed.js                  # Seed sample data
+│   ├── createAdmin.js           # Interactive admin creator
+│   ├── resetDatabase.js         # Drop collections (dev only)
+│   └── generatePostman.js       # Postman collection generator
 ├── src/
-│   ├── app.js                  # Express app factory (middleware + routes)
-│   ├── server.js               # Entry point — boots HTTP, DB, Redis, Socket.IO, jobs
-│   │
-│   ├── config/                 # Infrastructure configuration
-│   │   ├── db.js               #   MongoDB connection (Mongoose)
-│   │   ├── redis.js            #   Redis connection (ioredis)
-│   │   ├── jwt.js              #   JWT token config (sign, verify, decode)
-│   │   ├── passport.js         #   Passport strategies (JWT + Google OAuth)
-│   │   ├── cors.js             #   CORS whitelist & options
-│   │   ├── rateLimit.js        #   Rate limiter configs (general + auth)
-│   │   ├── cloudinary.js       #   Cloudinary SDK setup
-│   │   └── aws.js              #   AWS S3 SDK setup
-│   │
-│   ├── models/                 # Mongoose schemas & models
-│   │   ├── User.js             #   User + embedded Address sub-document
-│   │   ├── Product.js          #   Product with variants, images, inventory
-│   │   ├── Category.js         #   Hierarchical category tree (parent ref)
-│   │   ├── Order.js            #   Order with items, status, payment, tracking
-│   │   ├── Cart.js             #   Server-side persistent cart
-│   │   ├── Review.js           #   Product reviews with ratings & likes
-│   │   ├── Coupon.js           #   Discount coupons (percentage / fixed)
-│   │   ├── Wishlist.js         #   User wishlist
-│   │   ├── Notification.js     #   In-app notifications
-│   │   └── RefreshToken.js     #   Refresh token tracking (revocation)
-│   │
-│   ├── routes/                 # Express route definitions
-│   │   ├── index.js            #   Central router — mounts all domain routers
-│   │   ├── auth.routes.js      #   Register, login, OAuth, password reset
-│   │   ├── user.routes.js      #   Profile, addresses, admin user mgmt
-│   │   ├── product.routes.js   #   CRUD, featured, related, nested reviews
-│   │   ├── category.routes.js  #   CRUD with image upload
-│   │   ├── order.routes.js     #   Create, track, cancel, admin management
-│   │   ├── cart.routes.js      #   Add/remove items, apply coupons
-│   │   ├── review.routes.js    #   Create, update, delete, like reviews
-│   │   ├── coupon.routes.js    #   CRUD + validate + stats
-│   │   ├── payment.routes.js   #   PaymentIntent, webhook, refund
-│   │   ├── wishlist.routes.js  #   Add/remove, move to cart
-│   │   └── analytics.routes.js #   Dashboard, revenue, top products
-│   │
-│   ├── controllers/            # Request handlers (thin — delegate to services)
-│   ├── services/               # Business logic layer
-│   │   ├── auth.service.js     #   Token generation, password hashing
-│   │   ├── order.service.js    #   Order creation, stock deduction
-│   │   ├── payment.service.js  #   Stripe PaymentIntent, refunds
-│   │   ├── email.service.js    #   Transactional email templates
-│   │   ├── cache.service.js    #   Redis get/set/invalidate helpers
-│   │   ├── upload.service.js   #   Cloudinary / S3 upload abstraction
-│   │   ├── coupon.service.js   #   Coupon validation logic
-│   │   ├── analytics.service.js#   Aggregation pipelines for dashboards
-│   │   └── notification.service.js # Create & emit notifications
-│   │
-│   ├── middleware/             # Express middleware
-│   │   ├── auth.middleware.js  #   JWT verification (protect)
-│   │   ├── authorize.middleware.js  # Role-based access control
-│   │   ├── ownership.middleware.js  # Resource ownership check
-│   │   ├── validate.middleware.js   # Joi schema validation
-│   │   ├── upload.middleware.js     # Multer file upload config
-│   │   ├── cache.middleware.js      # Response caching (Redis)
-│   │   ├── security.middleware.js   # Helmet, XSS, HPP, mongo sanitize
-│   │   ├── error.middleware.js      # Global error handler
-│   │   ├── notFound.middleware.js   # 404 catch-all
-│   │   ├── logger.middleware.js     # Morgan HTTP request logging
-│   │   └── audit.middleware.js      # Audit trail for sensitive actions
-│   │
-│   ├── validators/             # Joi validation schemas
-│   │   ├── auth.validator.js   #   Register, login, password reset schemas
-│   │   ├── product.validator.js#   Create/update product schemas
-│   │   ├── order.validator.js  #   Create order, update status schemas
-│   │   ├── review.validator.js #   Create/update review schemas
-│   │   ├── coupon.validator.js #   Create/update coupon schemas
-│   │   └── user.validator.js   #   Profile update, address schemas
-│   │
-│   ├── sockets/                # WebSocket handlers (Socket.IO)
-│   │   ├── index.js            #   Socket.IO initialization & auth
-│   │   ├── chat.socket.js      #   Real-time chat between users
-│   │   └── notification.socket.js # Push notifications to connected users
-│   │
-│   ├── events/                 # Event-driven side effects (EventEmitter)
-│   │   ├── order.events.js     #   Order confirmation emails, stock updates
-│   │   ├── product.events.js   #   Cache invalidation, notifications
-│   │   └── user.events.js      #   Welcome email, profile change alerts
-│   │
-│   ├── jobs/                   # Background scheduled jobs (node-cron)
-│   │   ├── cleanup.job.js      #   Expired tokens, old notifications, abandoned orders
-│   │   ├── inventory.job.js    #   Low-stock alerts to admin
-│   │   ├── analytics.job.js    #   Pre-compute dashboard stats → Redis
-│   │   └── email.job.js        #   Process queued transactional emails
-│   │
-│   ├── docs/                   # API documentation
-│   │   ├── openapi.yaml        #   Full OpenAPI 3.0 specification
-│   │   └── swagger.js          #   Swagger UI setup & config
-│   │
-│   └── utils/                  # Shared utilities
-│       ├── AppError.js         #   Custom error class with status codes
-│       ├── asyncHandler.js     #   Async/await error wrapper
-│       ├── apiFeatures.js      #   Filter, sort, paginate, search, select
-│       ├── constants.js        #   App-wide constants (timeouts, limits)
-│       ├── enums.js            #   Frozen enum objects (roles, statuses)
-│       ├── helpers.js          #   Miscellaneous helper functions
-│       ├── crypto.js           #   Hashing, token generation utilities
-│       ├── logger.js           #   Winston logger configuration
-│       ├── pagination.js       #   Pagination helper
-│       ├── response.js         #   Standardized API response formatter
-│       └── tokenUtils.js       #   JWT helper wrappers
-│
-├── tests/                      # Test suites
-│   ├── unit/                   #   Unit tests
-│   ├── integration/            #   Integration tests
-│   ├── e2e/                    #   End-to-end tests
-│   └── mocks/                  #   Shared test mocks & setup
-│
-├── uploads/                    # Local file uploads (dev fallback)
-├── logs/                       # Winston log files (auto-created)
-├── coverage/                   # Jest coverage reports
-├── .env.example                # Environment variable template
-├── .gitignore
-└── package.json
+│   ├── app.js                   # Express app factory
+│   ├── server.js                # Entry point (DB, Redis, Socket.IO, cron/BullMQ)
+│   ├── config/                  # db, redis, jwt, passport, cors, rateLimit, metrics, bullBoard, aws, cloudinary
+│   ├── models/                  # 28 Mongoose models (User, Product, Order, SubOrder, Wallet, GiftCard, etc.)
+│   ├── routes/                  # 32 domain routers + central index.js
+│   ├── controllers/             # Thin HTTP handlers
+│   ├── services/                # Business logic (order, wallet, marketplace, discovery, privacy, tax, currency, etc.)
+│   ├── middleware/              # auth, authorize, ownership, validate, idempotency, featureFlag, locale, audit, cache, etc.
+│   ├── validators/              # Joi schemas
+│   ├── sockets/                 # Socket.IO handlers (notifications + order support chat)
+│   ├── events/                  # EventBus (Redis Pub/Sub) + order/product/user event listeners
+│   ├── jobs/                    # cleanup, inventory, analytics, email (BullMQ), abandonedCart, subscription, webhook
+│   ├── docs/                    # openapi.yaml + swagger.js
+│   └── utils/                   # AppError, asyncHandler, apiFeatures, constants, enums, pagination, response, logger
+└── tests/
+    ├── unit/                    # helpers.test.js
+    └── integration/             # auth, apiKey, mfa, product, observability, phase5, phase6, phase8, phase9..14
 ```
 
 ---
 
-## 📋 Prerequisites
+## 📋 Prerequisites & Getting Started
 
-| Requirement | Version |
-|-------------|---------|
-| **Node.js** | ≥ 18.x |
-| **npm** | ≥ 9.x |
-| **MongoDB** | ≥ 6.x (Atlas or local) |
-| **Redis** | ≥ 7.x (Upstash, local, or Docker) |
-| **Stripe Account** | Test mode keys for development |
-
----
-
-## 🚀 Getting Started
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/Ritesh-907/E-COMMERCE-BACKEND.git
-cd ecommerce-backend
-```
-
-### 2. Install dependencies
+- **Node.js** `>= 18.x`, **npm** `>= 9.x`
+- **MongoDB** `>= 6.x`
+- **Redis** `>= 7.x` *(optional — app degrades gracefully without Redis)*
 
 ```bash
 npm install
-```
-
-### 3. Configure environment
-
-```bash
 cp .env.example .env
+npm run seed          # Optional: seed sample data
+npm run create-admin  # Optional: create first admin interactively
+npm run dev           # Starts server on http://localhost:5000
 ```
-
-Open `.env` and fill in your actual values (see [Environment Variables](#-environment-variables) below).
-
-### 4. Seed the database (optional)
-
-```bash
-npm run seed          # Populate with sample users, products, orders
-```
-
-### 5. Start the development server
-
-```bash
-npm run dev           # Starts with nodemon (auto-restart on file changes)
-```
-
-The API will be available at:
-- **REST API**: `http://localhost:5000/api/v1`
-- **Swagger Docs**: `http://localhost:5000/api/v1/docs`
-- **Health Check**: `http://localhost:5000/api/v1/health`
 
 ---
 
 ## 🔐 Environment Variables
 
-Create a `.env` file in the project root. Reference `.env.example` for the full template.
-
-| Variable | Description | Example |
-|----------|------------|---------|
-| `PORT` | Server port | `5000` |
-| `NODE_ENV` | Environment | `development` / `production` |
+| Variable | Purpose | Default / Example |
+|----------|---------|-------------------|
+| `PORT` | HTTP server port | `5000` |
+| `NODE_ENV` | Runtime mode | `development` / `production` / `test` |
 | `CLIENT_URL` | Frontend origin (CORS + email links) | `http://localhost:3000` |
-| `MONGO_URI` | MongoDB connection string | `mongodb+srv://...` |
-| `JWT_SECRET` | Access token signing secret | `your-secret-key` |
-| `JWT_REFRESH_SECRET` | Refresh token signing secret | `your-refresh-secret` |
-| `JWT_EXPIRE` | Access token TTL | `15m` |
-| `JWT_REFRESH_EXPIRE` | Refresh token TTL | `7d` |
-| `REDIS_URL` | Redis connection URL | `redis://localhost:6379` |
-| `SMTP_HOST` | SMTP server host | `sandbox.smtp.mailtrap.io` |
-| `SMTP_PORT` | SMTP server port | `2525` |
-| `SMTP_USER` | SMTP username | `your-user` |
-| `SMTP_PASS` | SMTP password | `your-pass` |
-| `EMAIL_FROM` | Sender email address | `noreply@yourstore.com` |
-| `CLOUD_NAME` | Cloudinary cloud name | `your-cloud-name` |
-| `CLOUD_API_KEY` | Cloudinary API key | `123456789` |
-| `CLOUD_API_SECRET` | Cloudinary API secret | `your-secret` |
-| `AWS_ACCESS_KEY` | AWS S3 access key | `AKIA...` |
-| `AWS_SECRET_KEY` | AWS S3 secret key | `your-secret` |
-| `AWS_BUCKET` | S3 bucket name | `my-ecommerce-bucket` |
-| `AWS_REGION` | S3 region | `us-east-1` |
-| `STRIPE_SECRET_KEY` | Stripe secret key | `sk_test_...` |
-| `STRIPE_WEBHOOK_SECRET` | Stripe webhook signing secret | `whsec_...` |
-| `GOOGLE_CLIENT_ID` | Google OAuth client ID | `xxx.apps.googleusercontent.com` |
-| `GOOGLE_CLIENT_SECRET` | Google OAuth client secret | `your-secret` |
+| `MONGO_URI` | MongoDB connection string | `mongodb://localhost:27017/ecommerce` |
+| `REDIS_URL` | Redis connection URL | `redis://127.0.0.1:6379` |
+| `JWT_SECRET` / `JWT_REFRESH_SECRET` | JWT signing secrets | 32+ char secret |
+| `JWT_EXPIRE` / `JWT_REFRESH_EXPIRE` | Token lifetimes | `15m` / `7d` |
+| `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` | Stripe API & webhook verification | `sk_test_...` / `whsec_...` |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` | Outbound email SMTP | Mailtrap / SendGrid |
+| `CLOUD_NAME`, `CLOUD_API_KEY`, `CLOUD_API_SECRET` | Cloudinary media uploads | Optional |
+| `AWS_ACCESS_KEY`, `AWS_SECRET_KEY`, `AWS_BUCKET`, `AWS_REGION` | S3 media uploads | Optional |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth 2.0 | Optional |
+| `TAX_RATE`, `FREE_SHIPPING_THRESHOLD`, `SHIPPING_COST` | Pricing fallbacks | `0.10`, `500`, `10` |
+| `DEFAULT_PLATFORM_COMMISSION_RATE` | Marketplace default commission | `0.10` |
+| `STOCK_RESERVATION_MINUTES` | Checkout stock hold TTL | `15` |
+| `ABANDONED_CART_MINUTES` | Idle cart reminder delay | `120` |
 
 ---
 
 ## 📜 NPM Scripts
 
-| Command | Description |
-|---------|------------|
-| `npm run dev` | Start development server with nodemon (auto-reload) |
-| `npm start` | Start production server |
-| `npm test` | Run the full Jest test suite |
-| `npm run test:unit` | Run unit tests only |
-| `npm run test:integration` | Run integration tests only |
-| `npm run test:e2e` | Run end-to-end tests only |
-| `npm run test:watch` | Run tests in watch mode |
-| `npm run test:coverage` | Generate coverage report |
-| `npm run seed` | Seed database with sample data |
-| `npm run seed:clear` | Remove all seeded data |
-| `npm run create-admin` | Create the first admin user interactively |
-| `npm run reset-db` | Drop all collections (**development only**) |
+| Script | Description |
+|--------|-------------|
+| `npm run dev` | Start dev server with `nodemon` |
+| `npm start` | Start production server (`node src/server.js`) |
+| `npm test` | Run all Jest unit + integration tests |
+| `npm run test:unit` / `test:integration` / `test:e2e` | Run specific test layers |
+| `npm run test:coverage` | Generate Jest coverage report |
+| `npm run seed` / `seed:clear` | Seed or clear sample data |
+| `npm run create-admin` | Interactive admin user creation |
+| `npm run reset-db` | Drop all database collections (dev only) |
 
 ---
 
-## 📖 API Reference
+## 📦 Standard Response & Error Format
 
-> **Base URL**: `/api/v1`
+- **Single / Action (`successResponse` / `createdResponse`)**:
+  ```json
+  { "success": true, "message": "Success", "data": { "...": "..." } }
+  ```
+- **Paginated (`paginatedResponse`)**:
+  ```json
+  {
+    "success": true,
+    "message": "Success",
+    "count": 20,
+    "pagination": { "total": 42, "page": 1, "limit": 20, "totalPages": 3, "hasNextPage": true, "hasPrevPage": false },
+    "data": [ "..." ]
+  }
+  ```
+- **Error (`errorHandler`)**:
+  ```json
+  { "success": false, "message": "Human-readable error message" }
+  ```
+
+---
+
+## 📖 Complete API Reference & Example Outputs
+
+> **Base URL**: `/api/v1` (except top-level probes `/health`, `/metrics`, and `/admin/queues`).
 >
-> **Content-Type**: `application/json`
->
-> 🔒 = Requires authentication &nbsp;&nbsp; 👑 = Admin only &nbsp;&nbsp; 🏪 = Seller allowed
+> **Legend**: `Public` = No token required · `🔒` = Bearer JWT or `X-API-Key` · `👑` = `admin` / `super-admin` · `🏪` = `seller`
 
 ---
 
-### Authentication
+### 1. Health, Probes & Metrics
 
-| Method | Endpoint | Access | Description |
-|--------|---------|--------|-------------|
-| `POST` | `/auth/register` | Public | Register a new user account |
-| `POST` | `/auth/login` | Public | Login and receive tokens |
-| `POST` | `/auth/refresh-token` | Public | Refresh an expired access token |
-| `POST` | `/auth/forgot-password` | Public | Request password reset email |
-| `PATCH` | `/auth/reset-password/:token` | Public | Reset password with token |
-| `GET` | `/auth/verify-email/:token` | Public | Verify email address |
-| `GET` | `/auth/google` | Public | Initiate Google OAuth login |
-| `GET` | `/auth/google/callback` | Public | Google OAuth callback |
-| `POST` | `/auth/logout` | 🔒 | Logout and revoke refresh token |
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `GET` | `/health` & `/api/v1/health` & `/api/v1/health/live` & `/health/live` | Public | Fast Kubernetes/Docker liveness probe with process uptime and memory usage |
+| `GET` | `/health/ready` & `/api/v1/health/ready` | Public | Readiness probe pinging MongoDB and Redis with latency metrics |
+| `GET` | `/api/v1/health/deep` | Public | Deprecated alias for `/health/ready` (returns RFC 8594 `Deprecation` & `Sunset` headers) |
+| `GET` | `/metrics` & `/api/v1/health/metrics` | Public | Prometheus scrape endpoint (`http_requests_total`, duration histograms, Node process metrics) |
+| `GET` | `/admin/queues` | 👑 + MFA | Bull Board UI for monitoring `email-queue` and `webhook-queue` |
 
----
-
-### Users
-
-| Method | Endpoint | Access | Description |
-|--------|---------|--------|-------------|
-| `GET` | `/users/me` | 🔒 | Get current user profile |
-| `PATCH` | `/users/me` | 🔒 | Update profile (with avatar upload) |
-| `PATCH` | `/users/me/password` | 🔒 | Change password |
-| `DELETE` | `/users/me` | 🔒 | Deactivate account (soft delete) |
-| `POST` | `/users/me/addresses` | 🔒 | Add a shipping address |
-| `PATCH` | `/users/me/addresses/:addressId` | 🔒 | Update an address |
-| `DELETE` | `/users/me/addresses/:addressId` | 🔒 | Delete an address |
-| `PATCH` | `/users/me/addresses/:addressId/default` | 🔒 | Set default address |
-| `GET` | `/users/me/notifications` | 🔒 | Get user notifications |
-| `PATCH` | `/users/me/notifications/read-all` | 🔒 | Mark all notifications as read |
-| `GET` | `/users` | 👑 | List all users (admin) |
-| `GET` | `/users/:id` | 👑 | Get user by ID (admin) |
-| `PATCH` | `/users/:id` | 👑 | Update user role/status (admin) |
-| `DELETE` | `/users/:id` | 👑 | Delete a user (admin) |
-
----
-
-### Products
-
-| Method | Endpoint | Access | Description |
-|--------|---------|--------|-------------|
-| `GET` | `/products` | Public | List products (filter, sort, paginate, search) |
-| `GET` | `/products/featured` | Public | Get featured products (cached 1h) |
-| `GET` | `/products/:id` | Public | Get product details |
-| `GET` | `/products/:id/related` | Public | Get related products |
-| `POST` | `/products` | 🔒 👑🏪 | Create product (up to 5 images) |
-| `PATCH` | `/products/:id` | 🔒 👑🏪 | Update product (ownership check) |
-| `DELETE` | `/products/:id` | 👑 | Delete a product |
-
-**Query Parameters** (GET `/products`):
-
-| Parameter | Type | Description | Example |
-|-----------|------|-------------|---------|
-| `search` | string | Full-text search on name/description | `?search=laptop` |
-| `category` | string | Filter by category ID | `?category=64a...` |
-| `price[gte]` | number | Minimum price | `?price[gte]=100` |
-| `price[lte]` | number | Maximum price | `?price[lte]=500` |
-| `rating[gte]` | number | Minimum average rating | `?rating[gte]=4` |
-| `sort` | string | Sort fields (prefix `-` for desc) | `?sort=-price,rating` |
-| `fields` | string | Field selection | `?fields=name,price,images` |
-| `page` | number | Page number (default: 1) | `?page=2` |
-| `limit` | number | Items per page (default: 20) | `?limit=10` |
-
----
-
-### Categories
-
-| Method | Endpoint | Access | Description |
-|--------|---------|--------|-------------|
-| `GET` | `/categories` | Public | List categories (cached 1h). `?format=tree` for nested |
-| `GET` | `/categories/:id` | Public | Get category by ID or slug |
-| `POST` | `/categories` | 👑 | Create category (with image) |
-| `PATCH` | `/categories/:id` | 👑 | Update category |
-| `DELETE` | `/categories/:id` | 👑 | Delete category |
-
----
-
-### Orders
-
-| Method | Endpoint | Access | Description |
-|--------|---------|--------|-------------|
-| `POST` | `/orders` | 🔒 | Create a new order |
-| `GET` | `/orders/my-orders` | 🔒 | Get current user's orders |
-| `GET` | `/orders/:id` | 🔒 | Get order by ID |
-| `PATCH` | `/orders/:id/cancel` | 🔒 | Cancel an order |
-| `GET` | `/orders/admin/all` | 👑 | List all orders (admin) |
-| `PATCH` | `/orders/admin/:id/status` | 👑 | Update order status (admin) |
-| `PATCH` | `/orders/admin/:id/tracking` | 👑 | Add tracking number (admin) |
-
-**Order Status Flow:**
-
-```
-pending → processing → shipped → delivered
-   ↓          ↓
-cancelled  cancelled
-```
-
----
-
-### Cart
-
-| Method | Endpoint | Access | Description |
-|--------|---------|--------|-------------|
-| `GET` | `/cart` | 🔒 | Get current cart |
-| `DELETE` | `/cart` | 🔒 | Clear entire cart |
-| `POST` | `/cart/items` | 🔒 | Add item to cart |
-| `PATCH` | `/cart/items/:itemId` | 🔒 | Update item quantity (set to 0 to remove) |
-| `DELETE` | `/cart/items/:itemId` | 🔒 | Remove item from cart |
-| `POST` | `/cart/coupon` | 🔒 | Apply a coupon code |
-| `DELETE` | `/cart/coupon` | 🔒 | Remove applied coupon |
-
----
-
-### Reviews
-
-| Method | Endpoint | Access | Description |
-|--------|---------|--------|-------------|
-| `GET` | `/products/:productId/reviews` | Public | List reviews for a product |
-| `POST` | `/products/:productId/reviews` | 🔒 | Create a review (up to 3 images) |
-| `PATCH` | `/reviews/:id` | 🔒 | Update own review |
-| `DELETE` | `/reviews/:id` | 🔒 | Delete own review (admin can delete any) |
-| `POST` | `/reviews/:id/like` | 🔒 | Toggle like on a review |
-
----
-
-### Coupons
-
-| Method | Endpoint | Access | Description |
-|--------|---------|--------|-------------|
-| `POST` | `/coupons/validate` | 🔒 | Validate a coupon code |
-| `GET` | `/coupons` | 👑 | List all coupons |
-| `POST` | `/coupons` | 👑 | Create a coupon |
-| `GET` | `/coupons/stats` | 👑 | Get coupon usage statistics |
-| `GET` | `/coupons/:id` | 👑 | Get coupon by ID |
-| `PATCH` | `/coupons/:id` | 👑 | Update a coupon |
-| `DELETE` | `/coupons/:id` | 👑 | Delete a coupon |
-
----
-
-### Payments
-
-| Method | Endpoint | Access | Description |
-|--------|---------|--------|-------------|
-| `POST` | `/payments/create-intent` | 🔒 | Create Stripe PaymentIntent |
-| `POST` | `/payments/webhook` | Stripe | Handle Stripe webhook events |
-| `POST` | `/payments/refund/:orderId` | 👑 | Issue a refund (full or partial) |
-
----
-
-### Wishlist
-
-| Method | Endpoint | Access | Description |
-|--------|---------|--------|-------------|
-| `GET` | `/wishlist` | 🔒 | Get wishlist items |
-| `POST` | `/wishlist` | 🔒 | Add product to wishlist |
-| `DELETE` | `/wishlist/:productId` | 🔒 | Remove from wishlist |
-| `POST` | `/wishlist/:productId/move-to-cart` | 🔒 | Move wishlist item to cart |
-
----
-
-### Analytics
-
-| Method | Endpoint | Access | Description |
-|--------|---------|--------|-------------|
-| `GET` | `/analytics/dashboard` | 👑 | Overall KPI summary (cached 5 min) |
-| `GET` | `/analytics/revenue` | 👑 | Revenue chart data |
-| `GET` | `/analytics/top-products` | 👑 | Best-selling products |
-| `GET` | `/analytics/top-categories` | 👑 | Top categories by sales |
-| `GET` | `/analytics/user-growth` | 👑 | User registration growth |
-
-**Revenue Query Parameters:**
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `period` | string | `daily`, `weekly`, or `monthly` |
-| `from` | date | Start date (ISO 8601) |
-| `to` | date | End date (ISO 8601) |
-
----
-
-### Health Check
-
-| Method | Endpoint | Description |
-|--------|---------|-------------|
-| `GET` | `/health` | Lightweight liveness probe (no DB/Redis ping) |
-| `GET` | `/health/deep` | Deep health check — pings MongoDB and Redis |
-
-**Response:**
-
+**Example Output (`GET /api/v1/health/live`)**:
 ```json
 {
   "success": true,
   "status": "healthy",
-  "timestamp": "2026-07-08T07:30:00.000Z",
-  "uptime": 3600,
-  "pid": 12345,
-  "env": "development",
-  "version": "1.0.0"
+  "timestamp": "2026-12-03T11:30:00.000Z",
+  "uptime": 412,
+  "pid": 14200,
+  "environment": "development",
+  "version": "1.0.0",
+  "memory": { "rssMb": 98, "heapTotalMb": 64, "heapUsedMb": 49 }
+}
+```
+
+**Example Output (`GET /api/v1/health/ready`)**:
+```json
+{
+  "success": true,
+  "status": "ready",
+  "totalLatencyMs": 8,
+  "checks": {
+    "database": { "status": "up", "latencyMs": 4 },
+    "redis": { "status": "up", "latencyMs": 3 }
+  }
+}
+```
+
+**Example Output (`GET /metrics`)**:
+```text
+# HELP http_requests_total Total number of HTTP requests
+# TYPE http_requests_total counter
+http_requests_total{method="GET",route="/api/v1/products",status_code="200"} 18
+```
+
+---
+
+### 2. Authentication & Sessions (`/auth`)
+
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `POST` | `/auth/register` | Public | Register user account and send email verification token (refreshes unverified accounts if previous token expired) |
+| `POST` | `/auth/login` | Public | Authenticate with email/password; returns `accessToken` + sets `refreshToken` httpOnly cookie (or `mfaRequired: true` + `mfaToken`) |
+| `POST` | `/auth/refresh-token` | Cookie | Rotate refresh token and issue a fresh `accessToken` |
+| `POST` | `/auth/forgot-password` | Public | Send password reset token email (10 min expiry) |
+| `PATCH` | `/auth/reset-password/:token` | Public | Reset password using raw reset token |
+| `GET` | `/auth/verify-email/:token` | Public | Confirm email address and activate verification status |
+| `POST` | `/auth/resend-verification` | Public | Re-send a fresh email verification link for an unverified account (safe anti-enumeration response) |
+| `GET` | `/auth/google` | Public | Redirect to Google OAuth 2.0 consent screen |
+| `GET` | `/auth/google/callback` | Public | Handle Google OAuth callback and redirect with tokens |
+| `POST` | `/auth/logout` | 🔒 | Revoke current refresh token and clear cookie |
+| `GET` | `/auth/sessions` | 🔒 | List all active login sessions/devices for the current user |
+| `DELETE` | `/auth/sessions/:sessionId` | 🔒 | Revoke a specific device session |
+| `DELETE` | `/auth/sessions` | 🔒 | Revoke all active sessions (pass `?keepCurrent=true` to preserve current device) |
+
+**Example Output (`POST /auth/register`)**:
+```json
+{ "success": true, "message": "Registration successful. Please check your email to verify your account." }
+```
+
+**Example Output (`POST /auth/login`)**:
+```json
+{
+  "success": true,
+  "accessToken": "eyJhbGciOiJIUzI1NiIs...",
+  "data": {
+    "user": { "_id": "665f...", "name": "Alice", "email": "alice@example.com", "role": "user", "isVerified": true },
+    "session": { "id": "665f...", "deviceId": "dev-web-1", "deviceInfo": { "browser": "Chrome", "os": "Windows" } }
+  }
+}
+```
+
+**Example Output (`POST /auth/refresh-token`)**:
+```json
+{ "success": true, "accessToken": "eyJhbGciOiJIUzI1NiIs..." }
+```
+
+**Example Output (`POST /auth/forgot-password`, `PATCH /auth/reset-password/:token`, `GET /auth/verify-email/:token`, `POST /auth/resend-verification`, `POST /auth/logout`)**:
+```json
+{ "success": true, "message": "Operation completed successfully." }
+```
+
+**Example Output (`GET /auth/sessions`)**:
+```json
+{
+  "success": true,
+  "message": "Success",
+  "data": {
+    "sessions": [
+      { "_id": "665f...", "deviceId": "dev-web-1", "ip": "127.0.0.1", "lastActiveAt": "2026-12-03T11:20:00.000Z" }
+    ]
+  }
+}
+```
+
+**Example Output (`DELETE /auth/sessions/:sessionId` & `DELETE /auth/sessions`)**:
+```json
+{ "success": true, "message": "Session revoked successfully." }
+```
+
+---
+
+### 3. Multi-Factor Authentication (`/mfa`)
+
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `POST` | `/mfa/verify` | Public (`mfaToken`) | Complete step-2 of MFA login using a 6-digit `totpCode` or one-time `backupCode` |
+| `GET` | `/mfa/status` | 🔒 | Check whether MFA is enabled and how many backup codes remain |
+| `POST` | `/mfa/setup` | 🔒 | Generate TOTP secret + QR code data URL to scan in an authenticator app |
+| `POST` | `/mfa/verify-setup` | 🔒 | Confirm first TOTP code to enable MFA and receive 10 one-time backup codes |
+| `DELETE` | `/mfa/disable` | 🔒 | Disable MFA (requires password + valid TOTP/backup code) |
+| `POST` | `/mfa/backup-codes` | 🔒 | Regenerate 10 fresh backup codes (requires valid TOTP) |
+
+**Example Output (`GET /mfa/status`)**:
+```json
+{ "success": true, "message": "Success", "data": { "mfaEnabled": true, "backupCodesRemaining": 9 } }
+```
+
+**Example Output (`POST /mfa/setup`)**:
+```json
+{
+  "success": true,
+  "message": "Scan the QR code with your authenticator app, then verify with POST /mfa/verify-setup.",
+  "data": { "qrCodeDataUrl": "data:image/png;base64,iVBORw0KGgo...", "manualEntryKey": "JBSWY3DPEHPK3PXP" }
+}
+```
+
+**Example Output (`POST /mfa/verify-setup` & `POST /mfa/backup-codes`)**:
+```json
+{
+  "success": true,
+  "message": "MFA enabled successfully.",
+  "data": { "backupCodes": ["A1B2-C3D4", "E5F6-G7H8"] }
+}
+```
+
+**Example Output (`POST /mfa/verify`)**:
+```json
+{
+  "success": true,
+  "accessToken": "eyJhbGciOiJIUzI1NiIs...",
+  "data": { "user": { "_id": "665f...", "email": "alice@example.com", "mfaEnabled": true } }
+}
+```
+
+**Example Output (`DELETE /mfa/disable`)**:
+```json
+{ "success": true, "message": "MFA has been disabled." }
+```
+
+---
+
+### 4. API Keys (`/api-keys`)
+
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `GET` | `/api-keys` | 🔒 | List all API keys created by the current user (prefixes only, never plaintext secrets) |
+| `POST` | `/api-keys` | 🔒 | Create a scoped API key (`name`, `scopes`, `expiresInDays`) for machine-to-machine `X-API-Key` auth |
+| `POST` | `/api-keys/:id/rotate` | 🔒 | Rotate an existing API key secret while preserving its ID/metadata |
+| `DELETE` | `/api-keys/:id` | 🔒 | Revoke and deactivate an API key immediately |
+
+**Example Output (`POST /api-keys` & `POST /api-keys/:id/rotate`)**:
+```json
+{
+  "success": true,
+  "message": "API key created. Save the secret now — it will not be shown again.",
+  "data": {
+    "apiKey": { "_id": "665f...", "name": "ERP Sync", "keyPrefix": "ek_live_9a2c", "scopes": ["orders:read"], "isActive": true },
+    "rawKey": "ek_live_9a2c8f7d1234567890abcdef"
+  }
+}
+```
+
+**Example Output (`GET /api-keys`)**:
+```json
+{
+  "success": true,
+  "message": "Success",
+  "data": { "apiKeys": [{ "_id": "665f...", "name": "ERP Sync", "keyPrefix": "ek_live_9a2c", "isActive": true }] }
+}
+```
+
+**Example Output (`DELETE /api-keys/:id`)**:
+```json
+{ "success": true, "message": "API key revoked." }
+```
+
+---
+
+### 5. Users, Addresses & GDPR Privacy (`/users`)
+
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `GET` | `/users/me` | 🔒 | Fetch authenticated user's profile and saved addresses |
+| `PATCH` | `/users/me` | 🔒 | Update `name`, `phone`, or upload `avatar` image |
+| `PATCH` | `/users/me/password` | 🔒 | Change password (verifies `currentPassword`, revokes other sessions) |
+| `DELETE` | `/users/me` | 🔒 | Self-deactivate account (`isActive: false`) |
+| `GET` | `/users/me/export-data` | 🔒 | **GDPR Data Portability**: export profile, orders, returns, reviews, wishlist, wallet, loyalty, subscriptions, tickets |
+| `POST` | `/users/me/erase` | 🔒 | **GDPR Right to Erasure**: anonymize user PII & order addresses, revoke tokens/API keys, delete ephemeral data |
+| `POST` | `/users/me/addresses` | 🔒 | Add a shipping address (`Home` / `Office` / `Other`) |
+| `PATCH` | `/users/me/addresses/:addressId` | 🔒 | Update an existing saved address |
+| `DELETE` | `/users/me/addresses/:addressId` | 🔒 | Delete a saved address |
+| `PATCH` | `/users/me/addresses/:addressId/default` | 🔒 | Set a saved address as the default shipping address |
+| `GET` | `/users/me/notifications` | 🔒 | Alias to list user's notifications |
+| `PATCH` | `/users/me/notifications/read-all` | 🔒 | Alias to mark all notifications as read |
+| `GET` | `/users` | 👑 | List/search/filter all users (paginated) |
+| `GET` | `/users/:id` | 👑 | Inspect a user profile plus total `orderCount` |
+| `PATCH` | `/users/:id` | 👑 | Update a user's `role` or `isActive` status |
+| `DELETE` | `/users/:id` | 👑 | Hard-delete a user and associated cart/wishlist/tokens |
+
+**Example Output (`GET /users/me` & `PATCH /users/me`)**:
+```json
+{
+  "success": true,
+  "message": "Success",
+  "data": {
+    "user": { "_id": "665f...", "name": "Alice", "email": "alice@example.com", "role": "user", "addresses": [] }
+  }
+}
+```
+
+**Example Output (`GET /users/me/export-data`)**:
+```json
+{
+  "success": true,
+  "message": "User data exported successfully.",
+  "data": {
+    "export": {
+      "exportedAt": "2026-12-03T11:30:00.000Z",
+      "profile": { "_id": "665f...", "name": "Alice", "email": "alice@example.com" },
+      "orders": [], "returns": [], "reviews": [], "wishlist": { "products": [] },
+      "wallet": { "balance": 120 }, "loyaltyAccount": { "pointsBalance": 500, "tier": "bronze" },
+      "subscriptions": [], "notifications": [], "productAlerts": [], "supportTickets": []
+    }
+  }
+}
+```
+
+**Example Output (`POST /users/me/erase`)**:
+```json
+{
+  "success": true,
+  "message": "Your account and personal data have been erased.",
+  "data": { "anonymized": true, "anonymizedEmail": "deleted_665f...@anonymized.local" }
+}
+```
+
+**Example Output (`POST/PATCH/DELETE /users/me/addresses*`)**:
+```json
+{
+  "success": true,
+  "message": "Address added.",
+  "data": {
+    "addresses": [{ "_id": "665f...", "street": "100 Main St", "city": "Austin", "state": "TX", "zip": "78701", "country": "US", "isDefault": true }]
+  }
+}
+```
+
+---
+
+### 6. Products, Variants, Wholesale & Discovery (`/products`)
+
+Supports `?lang=es` (or `Accept-Language`) for localized `translations` and `?currency=EUR` (or `X-Currency`) for converted `displayPrice`.
+
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `GET` | `/products/featured` | Public | Get up to 10 featured published products (cached 1h) |
+| `GET` | `/products/search/facets` | Public | Single-pass `$facet` search with category, brand, price range, rating bucket, and in-stock counts |
+| `GET` | `/products/search/autocomplete` | Public | Fast prefix/tag search suggestions (`?q=...&limit=8`) |
+| `GET` | `/products/recommendations/recently-viewed` | 🔒 | Get authenticated user's last 20 viewed products |
+| `GET` | `/products` | Public | Filter, sort, paginate, and search published products (cached 5m) |
+| `GET` | `/products/:id` | Public (optionalAuth) | Get product by ObjectId or slug + 3 recent reviews (also records user view history if logged in) |
+| `GET` | `/products/:id/related` | Public | Up to 6 published products in the same category |
+| `GET` | `/products/:id/frequently-bought-together` | Public | Co-purchased products aggregated from historical orders (same-category fallback) |
+| `POST` | `/products` | 👑 / 🏪 | Create product (supports `variants`, `bulkPricing`, `translations`, up to 5 `images`) |
+| `PATCH` | `/products/:id` | 👑 / 🏪 (owner) | Update product (emits `product.backInStock` and `product.priceDropped` alerts automatically) |
+| `DELETE` | `/products/:id` | 👑 | Delete product, cloud images, and its reviews |
+
+**Example Output (`GET /products/search/facets`)**:
+```json
+{
+  "success": true,
+  "message": "Success",
+  "count": 1,
+  "pagination": {
+    "total": 1, "page": 1, "limit": 20, "totalPages": 1,
+    "facets": {
+      "categories": [{ "_id": "665f...", "name": "Coffee Gear", "slug": "coffee-gear", "count": 2 }],
+      "brands": [{ "brand": "BrewPro", "count": 2 }, { "brand": "RoastLab", "count": 1 }],
+      "priceRange": { "min": 24, "max": 250 },
+      "inStockCount": 2,
+      "ratings": { "4+": 2, "3+": 3, "2+": 3, "1+": 3 }
+    }
+  },
+  "data": [{ "_id": "665f...", "name": "Artisan Espresso Grinder", "price": 250, "brand": "BrewPro", "stock": 15 }]
+}
+```
+
+**Example Output (`GET /products/search/autocomplete?q=Art`)**:
+```json
+{
+  "success": true,
+  "message": "Success",
+  "data": {
+    "suggestions": [
+      { "_id": "665f...", "name": "Artisan Espresso Grinder", "slug": "artisan-espresso-grinder", "price": 250, "brand": "BrewPro" }
+    ]
+  }
+}
+```
+
+**Example Output (`GET /products/:id?lang=es&currency=EUR`)**:
+```json
+{
+  "success": true,
+  "message": "Success",
+  "data": {
+    "product": {
+      "_id": "665f...",
+      "name": "Altavoz de Estudio Inalámbrico",
+      "locale": "es",
+      "price": 100,
+      "displayCurrency": "EUR",
+      "currencySymbol": "€",
+      "displayPrice": 90
+    },
+    "recentReviews": []
+  }
+}
+```
+
+**Example Output (`GET /products/:id/frequently-bought-together`)**:
+```json
+{
+  "success": true,
+  "message": "Success",
+  "data": {
+    "products": [{ "_id": "665f...", "name": "Artisan Espresso Beans", "price": 24, "coOccurrences": 2 }]
+  }
+}
+```
+
+**Example Output (`GET /products/recommendations/recently-viewed`)**:
+```json
+{
+  "success": true,
+  "message": "Success",
+  "data": {
+    "count": 1,
+    "products": [{ "_id": "665f...", "name": "Artisan Espresso Beans", "price": 24, "viewedAt": "2026-12-03T11:00:00.000Z" }]
+  }
+}
+```
+
+---
+
+### 7. Product Q&A (`/products/:productId/questions`)
+
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `GET` | `/products/:productId/questions` | Public | List Q&A threads for a product (sorted by `helpfulCount` then newest) |
+| `POST` | `/products/:productId/questions` | 🔒 | Post a customer question (notifies the product seller) |
+| `POST` | `/products/:productId/questions/:questionId/answers` | 🔒 | Post an answer (auto-tags `isSellerAnswer` and `isVerifiedBuyer`, notifies asker) |
+| `POST` | `/products/:productId/questions/:questionId/helpful` | 🔒 | Toggle helpful vote on a question |
+| `DELETE` | `/products/:productId/questions/:questionId` | 🔒 (author / 👑) | Delete a question |
+
+**Example Output (`POST /products/:productId/questions/:questionId/answers`)**:
+```json
+{
+  "success": true,
+  "message": "Answer added successfully.",
+  "data": {
+    "question": {
+      "_id": "665f...",
+      "question": "Does this grinder support Turkish fine settings?",
+      "answers": [
+        { "answer": "Yes, stepless micro-adjustment.", "isSellerAnswer": true, "isVerifiedBuyer": false }
+      ]
+    }
+  }
+}
+```
+
+**Example Output (`POST /products/:productId/questions/:questionId/helpful`)**:
+```json
+{ "success": true, "message": "Success", "data": { "helpfulCount": 1, "voted": true } }
+```
+
+---
+
+### 8. Reviews (`/reviews` & `/products/:productId/reviews`)
+
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `GET` | `/products/:productId/reviews` or `/reviews` | Public | List reviews for a product (or all reviews) |
+| `POST` | `/products/:productId/reviews` | 🔒 | Submit a star rating + comment (optional up to 3 images); recalculates product average rating |
+| `PATCH` | `/reviews/:id` | 🔒 (author) | Edit own review |
+| `DELETE` | `/reviews/:id` | 🔒 (author / 👑) | Delete review and recalculate product average rating |
+| `POST` | `/reviews/:id/like` | 🔒 | Toggle helpful/like on a review |
+
+**Example Output (`POST /products/:productId/reviews`)**:
+```json
+{
+  "success": true,
+  "message": "Review submitted.",
+  "data": {
+    "review": { "_id": "665f...", "rating": 5, "title": "Super crisp", "comment": "Works great!", "isVerifiedPurchase": true }
+  }
+}
+```
+
+---
+
+### 9. Categories (`/categories`)
+
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `GET` | `/categories` | Public | List active categories (supports `?format=tree` and `?lang=es` localization, cached 1h) |
+| `GET` | `/categories/:id` | Public | Get category by ObjectId or slug + published `productCount` |
+| `POST` | `/categories` | 👑 | Create category (optional `parent`, `translations`, `image`) |
+| `PATCH` | `/categories/:id` | 👑 | Update category |
+| `DELETE` | `/categories/:id` | 👑 | Delete category |
+
+**Example Output (`GET /categories?lang=es`)**:
+```json
+{
+  "success": true,
+  "message": "Success",
+  "data": { "categories": [{ "_id": "665f...", "name": "Estudio de Audio", "slug": "audio-studio", "locale": "es" }] }
+}
+```
+
+---
+
+### 10. Shopping Cart (`/cart`)
+
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `GET` | `/cart` | 🔒 | Fetch current cart synced with live prices + `totalItems` & `totalAmount` |
+| `DELETE` | `/cart` | 🔒 | Empty the cart |
+| `POST` | `/cart/items` | 🔒 | Add product to cart (updates `lastActivityAt` for abandoned cart tracking) |
+| `PATCH` | `/cart/items/:itemId` | 🔒 | Set item quantity (`0` removes item) |
+| `DELETE` | `/cart/items/:itemId` | 🔒 | Remove an item from the cart |
+| `POST` | `/cart/coupon` | 🔒 | Validate and attach a coupon code to the cart |
+| `DELETE` | `/cart/coupon` | 🔒 | Detach applied coupon from the cart |
+
+**Example Output (`POST /cart/items` & `GET /cart`)**:
+```json
+{
+  "success": true,
+  "message": "Item added to cart.",
+  "data": {
+    "cart": { "_id": "665f...", "items": [{ "product": "665f...", "quantity": 2, "price": 49.99 }], "coupon": null },
+    "totalItems": 2,
+    "totalAmount": 99.98
+  }
+}
+```
+
+---
+
+### 11. Wishlist (`/wishlist`)
+
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `GET` | `/wishlist` | 🔒 | Fetch saved published products |
+| `POST` | `/wishlist` | 🔒 | Add product (`{ productId }`) to wishlist (max 100 items) |
+| `DELETE` | `/wishlist/:productId` | 🔒 | Remove product from wishlist |
+| `POST` | `/wishlist/:productId/move-to-cart` | 🔒 | Atomically move an in-stock wishlist item into the shopping cart |
+
+**Example Output (`GET /wishlist`)**:
+```json
+{
+  "success": true,
+  "message": "Success",
+  "data": { "wishlist": { "_id": "665f...", "products": [{ "_id": "665f...", "name": "Studio Headphones", "price": 100 }] }, "count": 1 }
+}
+```
+
+---
+
+### 12. Orders, Shipping Quotes, Reservations & Invoices (`/orders`)
+
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `POST` | `/orders/shipping-quote` | 🔒 | Preview `itemsPrice`, `shippingPrice` (standard/express/overnight + domestic/intl), regional `taxPrice`, flash sale/bulk tier pricing, coupon/gift card discounts, and `displayTotals` (`?currency=EUR`) |
+| `POST` | `/orders/reserve-stock` | 🔒 | Atomically hold product/variant inventory for 15 min (`ttlMinutes` configurable) during checkout |
+| `DELETE` | `/orders/reserve-stock/:reservationId` | 🔒 | Release an active stock hold and restore available stock |
+| `POST` | `/orders` | 🔒 | Create order (supports `Idempotency-Key` header, `reservationId`, `paymentMethod: card \| cod \| wallet`, `shippingMethod`, `couponCode`, `giftCardCode`, wholesale `bulkPricing`, flash sales, regional tax, and automatic `SubOrder` splitting) |
+| `GET` | `/orders/my-orders` | 🔒 | List authenticated buyer's orders (paginated) |
+| `GET` | `/orders/:id` | 🔒 | Fetch order details + vendor `subOrders` |
+| `GET` | `/orders/:id/invoice` | 🔒 | Download invoice (`?format=pdf` binary PDF-1.4, `?format=html`, or `?format=json`) |
+| `PATCH` | `/orders/:id/cancel` | 🔒 | Cancel pending/processing order, restore stock, reverse pending `SubOrder`s, and auto-refund Wallet/Stripe |
+| `GET` | `/orders/admin/all` | 👑 | List all orders with aggregated revenue/status stats |
+| `PATCH` | `/orders/admin/:id/status` | 👑 | Advance order state machine (`pending → processing → shipped → delivered`); awards loyalty points on paid delivery |
+| `PATCH` | `/orders/admin/:id/tracking` | 👑 | Assign carrier tracking number and optionally auto-ship |
+| `POST` | `/orders/admin/:id/tracking-events` | 👑 | Append carrier scan checkpoint (`status`, `location`, `description`) to `trackingEvents` |
+
+**Example Output (`POST /orders/shipping-quote?currency=EUR`)**:
+```json
+{
+  "success": true,
+  "message": "Success",
+  "data": {
+    "itemsPrice": 100,
+    "shippingPrice": 10,
+    "taxPrice": 8.25,
+    "discountAmount": 0,
+    "taxDetails": { "ruleName": "California Sales Tax", "rate": 0.0825 },
+    "giftCardApplied": 0,
+    "totalPrice": 118.25,
+    "shippingMethod": "standard",
+    "estimatedDays": { "min": 5, "max": 7 },
+    "displayTotals": { "currency": "EUR", "symbol": "€", "exchangeRate": 0.9, "totalPrice": 106.43 }
+  }
+}
+```
+
+**Example Output (`POST /orders/reserve-stock`)**:
+```json
+{
+  "success": true,
+  "message": "Stock reserved for checkout.",
+  "data": {
+    "reservation": { "_id": "665f...", "status": "active", "items": [{ "product": "665f...", "quantity": 2 }], "expiresAt": "2026-12-03T11:45:00.000Z" }
+  }
+}
+```
+
+**Example Output (`POST /orders`)**:
+```json
+{
+  "success": true,
+  "message": "Order placed successfully.",
+  "data": {
+    "order": {
+      "_id": "665f...",
+      "orderNumber": "ORD-20261203-A1B2",
+      "orderStatus": "processing",
+      "paymentMethod": "wallet",
+      "paymentStatus": "paid",
+      "isPaid": true,
+      "itemsPrice": 100,
+      "shippingPrice": 10,
+      "taxPrice": 10,
+      "totalPrice": 120,
+      "trackingEvents": [{ "status": "order_placed", "description": "Order received and confirmed." }]
+    },
+    "subOrders": [{ "_id": "665f...", "subOrderNumber": "SUB-...", "seller": "665f...", "sellerNetAmount": 90 }]
+  }
+}
+```
+
+**Example Output (`GET /orders/:id/invoice?format=json`)**:
+```json
+{
+  "success": true,
+  "message": "Success",
+  "data": {
+    "invoice": {
+      "invoiceNumber": "INV-ORD-20261203-A1B2",
+      "orderNumber": "ORD-20261203-A1B2",
+      "totals": { "itemsPrice": 100, "shippingPrice": 10, "taxPrice": 10, "discountAmount": 0, "totalPrice": 120 }
+    }
+  }
+}
+```
+*(When `?format=pdf` or omitted, returns `Content-Type: application/pdf` binary `%PDF-1.4...`)*
+
+---
+
+### 13. Payments & Stripe Webhooks (`/payments`)
+
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `POST` | `/payments/create-intent` | 🔒 | Create Stripe PaymentIntent for an unpaid order (supports `Idempotency-Key`, amount always read from DB) |
+| `POST` | `/payments/webhook` | Stripe Sig | Handle `payment_intent.succeeded` (orders & wallet top-ups), `payment_intent.payment_failed`, and `charge.refunded` |
+| `POST` | `/payments/refund/:orderId` | 👑 | Issue full or partial Stripe refund for a paid order |
+
+**Example Output (`POST /payments/create-intent`)**:
+```json
+{
+  "success": true,
+  "message": "Success",
+  "data": { "clientSecret": "pi_3Px..._secret_...", "paymentIntentId": "pi_3Px...", "orderId": "665f..." }
+}
+```
+
+**Example Output (`POST /payments/webhook`)**:
+```json
+{ "received": true }
+```
+
+---
+
+### 14. Returns & Refunds RMA (`/returns`)
+
+*(Customers submit return requests via `POST /api/v1/orders/:orderId/returns`.)*
+
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `POST` | `/orders/:orderId/returns` | 🔒 | Request RMA return for one or more items of a delivered/shipped order |
+| `GET` | `/returns` | 🔒 (own) / 👑 (all) | List return requests (filterable by `?status=&orderId=`) |
+| `GET` | `/returns/:id` | 🔒 (owner) / 👑 | Inspect RMA return detail |
+| `PATCH` | `/returns/:id/status` | 👑 | Update RMA status (`approved`, `rejected`, `items_received`, `cancelled`) |
+| `POST` | `/returns/:id/refund` | 👑 | Process refund (via Stripe or store credit `{ refundTo: "wallet" }`), restore stock, and claw back loyalty points |
+
+**Example Output (`POST /returns/:id/refund`)**:
+```json
+{
+  "success": true,
+  "message": "Refund processed and stock restored successfully.",
+  "data": {
+    "return": { "_id": "665f...", "returnNumber": "RET-...", "status": "refunded", "refundAmount": 100, "refundDestination": "wallet" },
+    "stripeRefund": null,
+    "walletTransaction": { "_id": "665f...", "type": "credit", "amount": 100, "balanceAfter": 400, "source": "return_refund" }
+  }
+}
+```
+
+---
+
+### 15. Notifications & Preferences (`/notifications`)
+
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `GET` | `/notifications` | 🔒 | List paginated notifications (`?unreadOnly=true&type=order`) + `unreadCount` |
+| `GET` | `/notifications/unread-count` | 🔒 | Lightweight unread badge count |
+| `PATCH` | `/notifications/read-all` | 🔒 | Mark all unread notifications as read |
+| `PATCH` | `/notifications/:id/read` | 🔒 | Mark a single notification as read |
+| `DELETE` | `/notifications/:id` | 🔒 | Dismiss/delete a single notification |
+| `DELETE` | `/notifications` | 🔒 | Clear all read notifications |
+| `GET` | `/notifications/preferences` | 🔒 | Get user's channel/category opt-in flags |
+| `PATCH` | `/notifications/preferences` | 🔒 | Update `inApp`, `email`, `orderUpdates`, `promotions`, `stockAlerts` |
+
+**Example Output (`GET /notifications`)**:
+```json
+{
+  "success": true,
+  "message": "Success",
+  "data": {
+    "notifications": [{ "_id": "665f...", "type": "order", "title": "Order Shipped", "message": "On the way.", "isRead": false }],
+    "unreadCount": 1, "total": 1, "page": 1, "totalPages": 1
+  }
+}
+```
+
+**Example Output (`GET/PATCH /notifications/preferences`)**:
+```json
+{
+  "success": true,
+  "message": "Notification preferences updated.",
+  "data": {
+    "preferences": { "inApp": true, "email": true, "orderUpdates": true, "promotions": false, "stockAlerts": true }
+  }
+}
+```
+
+---
+
+### 16. Store Credit / Wallet (`/wallet`)
+
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `GET` | `/wallet` | 🔒 | Get (or lazily initialize) authenticated user's wallet balance |
+| `GET` | `/wallet/transactions` | 🔒 | Paginated immutable ledger (`?type=credit\|debit&source=...`) |
+| `POST` | `/wallet/topup` | 🔒 | Create Stripe PaymentIntent (`purpose: wallet_topup`, supports `Idempotency-Key`) credited via webhook |
+| `GET` | `/wallet/admin/:userId` | 👑 | Inspect a user's wallet and recent 20 transactions |
+| `POST` | `/wallet/admin/:userId/adjust` | 👑 | Manually credit or debit a user's wallet with audit logging |
+| `PATCH` | `/wallet/admin/:userId/freeze` | 👑 | Freeze or unfreeze a user's wallet (`{ isFrozen: true \| false }`) |
+
+**Example Output (`GET /wallet`)**:
+```json
+{
+  "success": true,
+  "message": "Success",
+  "data": { "wallet": { "_id": "665f...", "user": "665f...", "balance": 125.5, "currency": "usd", "isFrozen": false } }
+}
+```
+
+**Example Output (`GET /wallet/transactions`)**:
+```json
+{
+  "success": true,
+  "message": "Success",
+  "count": 1,
+  "pagination": { "total": 1, "page": 1, "limit": 20, "totalPages": 1 },
+  "data": [{ "_id": "665f...", "type": "credit", "amount": 100, "balanceAfter": 100, "source": "admin_adjustment", "description": "Promotional store credit" }]
+}
+```
+
+---
+
+### 17. Back-in-Stock & Price-Drop Alerts (`/alerts`)
+
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `GET` | `/alerts` | 🔒 | List active product/variant alert subscriptions |
+| `POST` | `/alerts` | 🔒 | Subscribe to `back_in_stock` (when stock=0) or `price_drop` (with optional `targetPrice` threshold) |
+| `DELETE` | `/alerts/:id` | 🔒 | Remove an alert subscription |
+
+**Example Output (`POST /alerts`)**:
+```json
+{
+  "success": true,
+  "message": "Product alert subscription saved.",
+  "data": {
+    "alert": { "_id": "665f...", "product": "665f...", "alertType": "price_drop", "targetPrice": 150, "priceAtSubscribe": 200, "isActive": true }
+  }
+}
+```
+
+---
+
+### 18. Multi-Vendor Marketplace (`/sellers`)
+
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `GET` | `/sellers` | Public | List approved vendor storefronts (searchable via `?search=`) |
+| `GET` | `/sellers/:idOrSlug` | Public | Get approved storefront details and up to 20 published products |
+| `POST` | `/sellers/apply` | 🔒 | Apply to open a vendor storefront (creates `pending` profile) |
+| `GET` | `/sellers/me/profile` | 🔒 | Get own seller profile, commission rate, and payout balance |
+| `PATCH` | `/sellers/me/profile` | 🔒 | Update storefront name, description, support contacts, or `stripeAccountId` |
+| `GET` | `/sellers/me/orders` | 🔒 🏪 | List fulfillment `SubOrder`s assigned to the seller |
+| `GET` | `/sellers/me/orders/:subOrderId` | 🔒 🏪 | View a single `SubOrder` |
+| `PATCH` | `/sellers/me/orders/:subOrderId/status` | 🔒 🏪 | Update `SubOrder` status/tracking; delivering a paid sub-order credits `payoutBalance` and syncs parent `Order` |
+| `GET` | `/sellers/me/payouts` | 🔒 🏪 | View payout history and available `payoutBalance` |
+| `POST` | `/sellers/me/payouts` | 🔒 🏪 | Request payout (`stripe_connect`, `bank_transfer`, or `wallet`) with atomic balance debit |
+| `GET` | `/sellers/me/analytics` | 🔒 🏪 | Seller-scoped revenue, commissions, net earnings, top products, and low-stock items |
+| `GET` | `/sellers/admin/all` | 👑 | List all seller applications (`?status=pending`) |
+| `PATCH` | `/sellers/admin/:id/verify` | 👑 | Approve/reject/suspend seller; approving promotes `user` → `seller` and sets `commissionRate` |
+| `GET` | `/sellers/admin/payouts` | 👑 | List all seller payout requests |
+| `PATCH` | `/sellers/admin/payouts/:payoutId` | 👑 | Approve (`stripe_connect` transfer / `wallet` deposit) or reject (restores `payoutBalance`) |
+
+**Example Output (`GET /sellers/me/analytics`)**:
+```json
+{
+  "success": true,
+  "message": "Success",
+  "data": {
+    "analytics": {
+      "summary": { "grossRevenue": 200, "totalCommission": 30, "netEarnings": 170, "totalSubOrders": 1, "availableBalance": 170, "totalPaidOut": 0 },
+      "ordersByStatus": { "delivered": 1 },
+      "topProducts": [{ "name": "Alpha Keycap Set", "sold": 2, "price": 100 }],
+      "lowStockProducts": [{ "name": "Alpha Keycap Set", "stock": 3 }]
+    }
+  }
+}
+```
+
+---
+
+### 19. Coupons (`/coupons`)
+
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `POST` | `/coupons/validate` | 🔒 | Check coupon validity and preview discount for an `orderAmount` |
+| `GET` | `/coupons/stats` | 👑 | Aggregate coupon usage & discount analytics |
+| `GET` | `/coupons` | 👑 | List all coupons |
+| `POST` | `/coupons` | 👑 | Create percentage or fixed-amount coupon with limits and date bounds |
+| `GET` / `PATCH` / `DELETE` | `/coupons/:id` | 👑 | Inspect, update, or delete a coupon |
+
+**Example Output (`POST /coupons/validate`)**:
+```json
+{
+  "success": true,
+  "message": "Coupon is valid.",
+  "data": { "valid": true, "code": "SAVE20", "discountAmount": 20 }
+}
+```
+
+---
+
+### 20. Gift Cards (`/gift-cards`)
+
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `GET` | `/gift-cards/my` | 🔒 | List gift cards purchased by, addressed to, or redeemed by the user |
+| `GET` | `/gift-cards/balance/:code` | 🔒 | Check remaining balance and expiry of a gift card code |
+| `POST` | `/gift-cards/purchase` | 🔒 | Purchase a gift card ($5–$1000) using wallet balance |
+| `POST` | `/gift-cards/redeem-to-wallet` | 🔒 | Atomically drain gift card balance into the user's store credit wallet |
+| `GET` / `POST` | `/gift-cards/admin` | 👑 | List all gift cards or issue promotional gift cards |
+| `PATCH` | `/gift-cards/admin/:id/deactivate` | 👑 | Deactivate a gift card |
+
+**Example Output (`POST /gift-cards/purchase` & `GET /gift-cards/balance/:code`)**:
+```json
+{
+  "success": true,
+  "message": "Gift card purchased successfully.",
+  "data": { "giftCard": { "_id": "665f...", "code": "GC-66C9-8CBD-EE20", "initialBalance": 50, "balance": 50, "isActive": true } }
+}
+```
+
+---
+
+### 21. Loyalty Rewards (`/loyalty`)
+
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `GET` | `/loyalty` | 🔒 | Get user's points balance, lifetime points, tier (`bronze`/`silver`/`gold`/`platinum`), and earn/redeem rates |
+| `GET` | `/loyalty/transactions` | 🔒 | Paginated loyalty points history (`earn`, `redeem`, `adjust`, `clawback`) |
+| `POST` | `/loyalty/redeem` | 🔒 | Convert points (100 pts = $1.00) directly into Wallet store credit |
+| `POST` | `/loyalty/admin/:userId/award` | 👑 | Award bonus loyalty points to a customer |
+
+**Example Output (`GET /loyalty`)**:
+```json
+{
+  "success": true,
+  "message": "Success",
+  "data": {
+    "account": { "_id": "665f...", "pointsBalance": 1000, "lifetimePoints": 1000, "tier": "silver" },
+    "rates": { "pointsPerDollarEarned": 1, "pointsPerDollarRedeem": 100 }
+  }
+}
+```
+
+---
+
+### 22. Flash Sales (`/flash-sales`)
+
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `GET` | `/flash-sales/active` | Public | List currently running flash sales with sale prices and remaining quota (cached 60s) |
+| `GET` / `POST` | `/flash-sales` | 👑 | List all flash sales or schedule a new flash sale with per-user & total quotas |
+| `PATCH` / `DELETE` | `/flash-sales/:id` | 👑 | Update or delete a flash sale |
+
+**Example Output (`GET /flash-sales/active`)**:
+```json
+{
+  "success": true,
+  "message": "Success",
+  "data": {
+    "count": 1,
+    "flashSales": [{ "_id": "665f...", "title": "Weekend Mic Drop", "items": [{ "product": { "name": "Dynamic Vocal Mic" }, "salePrice": 99, "maxQuantityPerUser": 2, "totalQuota": 3, "soldCount": 0 }] }]
+  }
+}
+```
+
+---
+
+### 23. Product Bundles (`/bundles`)
+
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `GET` | `/bundles` | Public | List published product bundles with computed `regularTotal`, `savingsAmount`, and `savingsPercent` |
+| `GET` | `/bundles/:idOrSlug` | Public | Get a single bundle by ObjectId or slug |
+| `POST` | `/bundles/:id/add-to-cart` | 🔒 | Validate stock for all bundle items and add them to the user's cart |
+| `POST` / `PATCH` / `DELETE` | `/bundles` & `/bundles/:id` | 👑 / 🏪 | Create, update, or delete a product bundle |
+
+**Example Output (`POST /bundles`)**:
+```json
+{
+  "success": true,
+  "message": "Product bundle created.",
+  "data": {
+    "bundle": { "_id": "665f...", "name": "Podcast Starter Bundle", "slug": "podcast-starter-bundle", "bundlePrice": 160, "regularTotal": 200, "savingsAmount": 40, "savingsPercent": 20 }
+  }
+}
+```
+
+---
+
+### 24. Auto-Reorder Subscriptions (`/subscriptions`)
+
+*(Gated by dynamic feature flag `subscriptions` on creation and immediate execution.)*
+
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `GET` | `/subscriptions` | 🔒 | List user's auto-reorder subscriptions (`weekly`, `biweekly`, `monthly`) |
+| `POST` | `/subscriptions` | 🔒 | Create a recurring auto-reorder subscription (`wallet` or `cod`) |
+| `PATCH` | `/subscriptions/:id` | 🔒 | Pause, resume, or update interval/address/payment method |
+| `POST` | `/subscriptions/:id/run-now` | 🔒 | Trigger an immediate renewal order |
+| `DELETE` | `/subscriptions/:id` | 🔒 | Cancel a subscription |
+
+**Example Output (`POST /subscriptions/:id/run-now`)**:
+```json
+{
+  "success": true,
+  "message": "Subscription renewal order placed.",
+  "data": {
+    "order": { "_id": "665f...", "orderNumber": "ORD-...", "isPaid": true, "totalPrice": 43 },
+    "subscription": { "_id": "665f...", "interval": "weekly", "runCount": 1, "status": "active" }
+  }
+}
+```
+
+---
+
+### 25. Bulk CSV/JSON Import & Export (`/bulk`)
+
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `POST` | `/bulk/products/import` | 👑 / 🏪 | Bulk import/upsert products via CSV/JSON file upload (`file`) or body (`csv` string / `products` array, up to 500 rows) |
+| `GET` | `/bulk/products/export` | 👑 / 🏪 | Export catalog (`?format=csv` or `?format=json`; sellers see only their own products) |
+| `GET` | `/bulk/orders/export` | 👑 / 🏪 | Export orders (admin) or sub-orders (seller) as CSV or JSON |
+
+**Example Output (`POST /bulk/products/import`)**:
+```json
+{
+  "success": true,
+  "message": "Bulk product import completed.",
+  "data": {
+    "totalRows": 3, "importedCount": 1, "updatedCount": 1, "failedCount": 1,
+    "errors": [{ "row": 3, "sku": "BAD-001", "error": "Description must be at least 20 characters." }]
+  }
+}
+```
+
+---
+
+### 26. Feature Flags (`/feature-flags`)
+
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `GET` | `/feature-flags` | Public (optionalAuth) | List evaluated feature flags for the caller (`?raw=true` for full admin rules) |
+| `GET` | `/feature-flags/:key` | Public (optionalAuth) | Evaluate a single feature flag (`enabled: true \| false`) |
+| `PUT` | `/feature-flags/:key` | 👑 | Create or update flag (`enabled`, `rolloutPercentage` 0–100, `allowedRoles`) |
+| `DELETE` | `/feature-flags/:key` | 👑 | Delete a feature flag override |
+
+**Example Output (`PUT /feature-flags/:key`)**:
+```json
+{
+  "success": true,
+  "message": "Feature flag \"subscriptions\" saved.",
+  "data": { "flag": { "key": "subscriptions", "name": "Auto-Reorder Subscriptions", "enabled": false, "rolloutPercentage": 100 } }
+}
+```
+
+---
+
+### 27. Multi-Currency (`/currencies`)
+
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `GET` | `/currencies` | Public | List supported currencies and live/cached USD-based exchange rates |
+| `GET` | `/currencies/convert` | Public | Convert an amount (`?amount=100&from=USD&to=EUR`) |
+| `POST` | `/currencies/admin/sync` | 👑 | Sync live rates from free exchange API (`open.er-api.com` / `frankfurter.app` fallback) into MongoDB |
+| `PUT` | `/currencies/admin/:code` | 👑 | Create or manually override an exchange rate (`rate`, `symbol`, `name`) |
+
+**Example Output (`GET /currencies/convert?amount=100&from=USD&to=EUR`)**:
+```json
+{
+  "success": true,
+  "message": "Success",
+  "data": { "conversion": { "amount": 100, "from": "USD", "to": "EUR", "rate": 0.9, "convertedAmount": 90, "symbol": "€" } }
+}
+```
+
+---
+
+### 28. Regional Tax Rules (`/tax-rules`)
+
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `POST` | `/tax-rules/preview` | Public | Preview resolved tax rule and `taxAmount` for `{ itemsPrice, shippingAddress }` |
+| `GET` | `/tax-rules` | 👑 | List all regional country/state tax rules |
+| `POST` | `/tax-rules` | 👑 | Create or upsert a regional tax rule (`country`, optional `state`, `name`, `rate`) |
+| `PATCH` / `DELETE` | `/tax-rules/:id` | 👑 | Update or delete a regional tax rule |
+
+**Example Output (`POST /tax-rules/preview`)**:
+```json
+{
+  "success": true,
+  "message": "Success",
+  "data": { "tax": { "rate": 0.0825, "ruleName": "California Sales Tax", "source": "state_rule", "taxAmount": 8.25 } }
+}
+```
+
+---
+
+### 29. Support Tickets & Disputes (`/tickets`)
+
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `POST` | `/tickets` | 🔒 | Open a support ticket or order dispute (`orderId`, `category`, `priority`, `subject`, `message`) |
+| `GET` | `/tickets` | 🔒 (own) / 👑 (all) | List support tickets (`?status=&priority=&category=`) |
+| `GET` | `/tickets/:id` | 🔒 (owner) / 👑 | View full ticket details and message history |
+| `POST` | `/tickets/:id/messages` | 🔒 (owner) / 👑 | Append a reply message (flips status & notifies customer on admin reply) |
+| `PATCH` | `/tickets/:id/status` | 🔒 (close own) / 👑 | Update status (`open`, `in_progress`, `waiting_customer`, `resolved`, `closed`), assign agent, or add `resolutionNote` |
+
+**Example Output (`POST /tickets`)**:
+```json
+{
+  "success": true,
+  "message": "Support ticket opened.",
+  "data": {
+    "ticket": {
+      "_id": "665f...", "ticketNumber": "TKT-...", "category": "shipping", "priority": "high",
+      "status": "open", "subject": "Package arrived damaged", "messages": [{ "senderRole": "user", "message": "Outer box crushed." }]
+    }
+  }
+}
+```
+
+---
+
+### 30. Outbound Webhooks (`/webhooks`)
+
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `POST` | `/webhooks` | 🔒 | Register an outbound webhook endpoint and receive its HMAC-SHA256 signing `secret` |
+| `GET` | `/webhooks` | 🔒 | List user's webhook subscriptions (`?all=true` for admin) |
+| `GET` / `PATCH` / `DELETE` | `/webhooks/:id` | 🔒 (owner) / 👑 | Inspect, update events/active status, or delete a webhook subscription |
+| `POST` | `/webhooks/:id/test` | 🔒 (owner) / 👑 | Dispatch a signed test event (`webhook.test`) to verify endpoint integration |
+
+**Example Output (`POST /webhooks`)**:
+```json
+{
+  "success": true,
+  "message": "Webhook subscription created successfully",
+  "data": {
+    "_id": "665f...", "url": "https://example.com/webhook", "events": ["order.created", "order.paid"],
+    "secret": "9f8e7d6c...", "isActive": true
+  }
+}
+```
+
+---
+
+### 31. Audit Logs (`/audit-logs`)
+
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `GET` | `/audit-logs` | 👑 | Query immutable security/admin audit trail (`?action=&userId=&statusCode=&from=&to=`) |
+| `GET` | `/audit-logs/:id` | 👑 | Inspect a single audit log entry |
+
+**Example Output (`GET /audit-logs`)**:
+```json
+{
+  "success": true,
+  "message": "Audit logs retrieved",
+  "count": 1,
+  "pagination": { "total": 1, "page": 1, "limit": 20, "totalPages": 1 },
+  "data": [{ "_id": "665f...", "action": "ADMIN_DELETE_USER", "method": "DELETE", "path": "/api/v1/users/...", "statusCode": 200 }]
+}
+```
+
+---
+
+### 32. Analytics, Funnel & Cohorts (`/analytics`)
+
+| Method | Endpoint | Access | Use |
+|--------|----------|--------|-----|
+| `GET` | `/analytics/dashboard` | 👑 | Overall KPI summary: revenue, orders, users, low-stock count, top product (cached 5m) |
+| `GET` | `/analytics/revenue` | 👑 | Time-series revenue chart (`?period=daily\|weekly\|monthly&from=&to=`) |
+| `GET` | `/analytics/top-products` | 👑 | Top-selling products by units sold (`?limit=10`) |
+| `GET` | `/analytics/top-categories` | 👑 | Top 10 categories by paid revenue |
+| `GET` | `/analytics/user-growth` | 👑 | Registration & active-user growth stats |
+| `GET` | `/analytics/funnel` | 👑 | Conversion funnel: AOV, `paidConversionRate`, `deliveryCompletionRate`, `returnRate`, `repeatBuyerRate` |
+| `GET` | `/analytics/cohorts` | 👑 | Monthly user acquisition cohorts (`YYYY-MM`) with buyer & repeat-buyer counts and spend |
+
+**Example Output (`GET /analytics/funnel`)**:
+```json
+{
+  "success": true,
+  "message": "Success",
+  "data": {
+    "funnel": {
+      "totalUsers": 120, "usersWithCarts": 18, "totalOrders": 45, "paidOrders": 40,
+      "deliveredOrders": 36, "returnedOrders": 2, "totalBuyers": 25, "repeatBuyers": 10,
+      "averageOrderValue": 142.5, "paidConversionRate": 88.89,
+      "deliveryCompletionRate": 90, "returnRate": 4.44, "repeatBuyerRate": 40
+    }
+  }
+}
+```
+
+**Example Output (`GET /analytics/cohorts`)**:
+```json
+{
+  "success": true,
+  "message": "Success",
+  "data": {
+    "cohorts": [{ "cohortMonth": "2026-12", "users": 40, "buyers": 12, "repeatBuyers": 4, "totalOrders": 18, "totalSpend": 2560 }]
+  }
 }
 ```
 
@@ -594,361 +1329,64 @@ cancelled  cancelled
 
 ## 🗄 Database Models
 
-| Model | Key Fields | Description |
-|-------|-----------|-------------|
-| **User** | name, email, password, role, addresses[], avatar, isVerified, isActive | User accounts with embedded address sub-documents |
-| **Product** | name, slug, description, price, images[], category, stock, seller, isFeatured, averageRating | Product catalog with inventory tracking |
-| **Category** | name, slug, image, parent, description | Hierarchical category tree via parent reference |
-| **Order** | user, items[], totalAmount, status, paymentStatus, paymentMethod, shippingAddress, trackingNumber | Full order lifecycle management |
-| **Cart** | user, items[{product, quantity}], coupon, totalPrice | Server-side persistent shopping cart |
-| **Review** | user, product, rating, title, comment, images[], likes[], isVerifiedPurchase | Product reviews with star ratings |
-| **Coupon** | code, type, value, minPurchase, maxDiscount, usageLimit, usageCount, validFrom, validUntil | Discount system (percentage or fixed) |
-| **Wishlist** | user, products[] | Saved products for later |
-| **Notification** | user, type, title, message, isRead, metadata | In-app notification center |
-| **RefreshToken** | token, user, expiresAt, isRevoked | Refresh token tracking for revocation |
-
-### User Roles
-
-| Role | Permissions |
-|------|------------|
-| `user` | Browse, purchase, review, manage own profile/orders/cart/wishlist |
-| `seller` | Everything `user` can do + create/manage own products |
-| `admin` | Full access — manage all users, orders, products, coupons, analytics |
-
----
-
-## 🔐 Authentication & Authorization
-
-### JWT Token Flow
-
-```
-┌──────────┐     POST /auth/login      ┌──────────┐
-│  Client  │ ────────────────────────→  │  Server  │
-│          │                            │          │
-│          │  ← accessToken (body)      │          │
-│          │  ← refreshToken (cookie)   │          │
-└──────────┘                            └──────────┘
-
-Request flow:
-  Authorization: Bearer <accessToken>
-
-Token refresh:
-  POST /auth/refresh-token  → new accessToken (cookie auto-sent)
-```
-
-| Token | Storage | TTL | Purpose |
-|-------|---------|-----|---------|
-| **Access Token** | Response body → client memory | 15 min | API request authentication |
-| **Refresh Token** | httpOnly secure cookie | 7 days | Silent re-authentication |
-
-### Auth Flow
-
-1. **Register** → verification email sent
-2. **Verify email** → account activated
-3. **Login** → `accessToken` (body) + `refreshToken` (httpOnly cookie)
-4. **API requests** → `Authorization: Bearer <accessToken>`
-5. **Token expired** → `POST /auth/refresh-token` → new access token
-6. **Logout** → refresh token revoked, cookie cleared
-
-### Google OAuth 2.0
-
-1. Client redirects to `GET /auth/google`
-2. User authenticates with Google
-3. Callback at `GET /auth/google/callback` issues JWT tokens
-4. Client redirected to frontend with tokens
-
----
-
-## 🛡 Middleware Pipeline
-
-Middleware is applied in the following order (order matters):
-
-| # | Middleware | Purpose |
-|---|-----------|---------|
-| 1 | `helmet` | Security HTTP headers |
-| 2 | `express-mongo-sanitize` | NoSQL injection prevention |
-| 3 | `xss-clean` | Cross-site scripting prevention |
-| 4 | `hpp` | HTTP parameter pollution prevention |
-| 5 | `compression` | Gzip/Brotli response compression (>1KB) |
-| 6 | `cors` | Cross-Origin Resource Sharing |
-| 7 | `express.raw` (webhook only) | Raw body for Stripe signature verification |
-| 8 | `express.json` | JSON body parsing (10KB limit) |
-| 9 | `cookie-parser` | Parse cookies for refresh tokens |
-| 10 | `morgan` | HTTP request logging |
-| 11 | `passport` | JWT + Google OAuth strategy initialization |
-| 12 | `express.static` | Serve local `/uploads` directory |
-| 13 | `rate-limit` | 100 req / 15 min per IP (general) |
-| 14 | **API Routes** | All `/api/v1/*` handlers |
-| 15 | `notFound` | 404 catch-all handler |
-| 16 | `errorHandler` | Global error handler (must be last) |
-
-### Per-Route Middleware
-
-| Middleware | Description |
-|-----------|-------------|
-| `protect` | Verify JWT access token |
-| `authorize(roles...)` | Role-based access control |
-| `checkOwnership(Model, field)` | Verify resource ownership |
-| `validate(schema, source?)` | Joi request body/query validation |
-| `uploadSingle(field)` | Single file upload (Multer) |
-| `uploadMultiple(field, max)` | Multiple file upload (Multer) |
-| `cache(ttlSeconds)` | Redis response caching |
-| `auditLog(action)` | Audit trail for sensitive operations |
+| Model | Purpose |
+|-------|---------|
+| `User`, `RefreshToken`, `ApiKey`, `AuditLog` | Accounts, MFA/OAuth, GDPR anonymization, session tracking, machine keys, audit logs |
+| `Product`, `Category`, `Review`, `ProductQuestion`, `ProductBundle` | Catalog, variants, wholesale `bulkPricing`, i18n `translations`, Q&A, bundles |
+| `Cart`, `Wishlist`, `RecentlyViewed`, `ProductAlert` | Persistent cart + recovery timestamps, saved items, view history, stock/price alerts |
+| `Order`, `StockReservation`, `Return`, `IdempotencyKey` | Orders, 15-min stock holds, RMA returns, durable idempotency store |
+| `Wallet`, `WalletTransaction`, `GiftCard`, `LoyaltyAccount`, `LoyaltyTransaction`, `Coupon`, `FlashSale`, `Subscription` | Store credit, gift cards, loyalty tiers/points, promos, recurring renewals |
+| `SellerProfile`, `SubOrder`, `SellerPayout` | Multi-vendor storefronts, order splitting, commissions, payouts |
+| `Notification`, `SupportTicket`, `WebhookSubscription`, `FeatureFlag`, `ExchangeRate`, `TaxRule` | Notifications, support disputes, webhooks, feature flags, currency rates, regional taxes |
 
 ---
 
 ## 📡 Real-time (WebSockets)
 
-Socket.IO is used for real-time features, sharing the same HTTP server as Express.
-
-### Namespaces & Events
-
-| Namespace | Event | Direction | Description |
-|-----------|-------|-----------|-------------|
-| `/` | `notification:new` | Server → Client | New notification pushed to user |
-| `/` | `notification:read` | Client → Server | Mark notification as read |
-| `/chat` | `chat:message` | Bidirectional | Real-time chat message |
-| `/chat` | `chat:typing` | Client → Server | Typing indicator |
-
-### Connection
-
-```javascript
-const socket = io('http://localhost:5000', {
-  auth: { token: '<accessToken>' }
-});
-
-socket.on('notification:new', (notification) => {
-  console.log('New notification:', notification);
-});
-```
+Socket.IO shares the HTTP server and authenticates connections via JWT (`socket.handshake.auth.token`):
+- **Notifications (`notification.socket.js`)**: `notification:new` and `notification:count` pushed to personal rooms (`userId`).
+- **Order Support Chat (`chat.socket.js`)**: Room `chat:{orderId}` supporting `chat:join`, `chat:message`, `chat:typing`, `chat:leave`, and `chat:history`.
 
 ---
 
 ## ⏰ Background Jobs
 
-Scheduled with `node-cron`, running as part of the server process:
-
-| Job | Schedule | Description |
-|-----|----------|-------------|
-| **Cleanup** | Daily | Remove expired refresh tokens, old notifications, mark abandoned orders as cancelled |
-| **Inventory** | Daily | Check stock levels, send low-stock alerts to admins |
-| **Analytics** | Hourly | Pre-compute dashboard statistics and cache in Redis |
-| **Email Queue** | Continuous | Process queued transactional emails via Bull/Redis |
-
-> Jobs are automatically disabled in `NODE_ENV=test` to keep the test process clean.
+| Job | Schedule | Purpose |
+|-----|----------|---------|
+| `cleanup.job.js` | Daily / 6h / 5m | Purge expired refresh tokens, old read notifications, 24h unpaid card orders, and 15m expired `StockReservation`s |
+| `inventory.job.js` | Daily 09:00 UTC | Low-stock admin alerts and optional out-of-stock auto-unpublish |
+| `analytics.job.js` | Hourly | Pre-compute dashboard stats into Redis |
+| `abandonedCart.job.js` | Every 30 min | Send in-app + email reminders for idle non-empty carts |
+| `subscription.job.js` | Hourly | Execute due `Subscription` auto-reorder renewals |
+| `email.job.js` & `webhook.job.js` | Continuous (BullMQ) | Reliable async email and HMAC-signed webhook delivery with retries |
 
 ---
 
-## 🗃 Caching Strategy
+## 🛡 Middleware Pipeline
 
-Redis is used as a caching layer to reduce database load:
-
-| Resource | TTL | Cache Key Pattern |
-|----------|-----|-------------------|
-| Product listings | 5 min | `cache:products:*` |
-| Featured products | 1 hour | `cache:products:featured` |
-| Categories | 1 hour | `cache:categories:*` |
-| Analytics dashboard | 5 min | `cache:analytics:dashboard` |
-
-**Cache invalidation** happens automatically via event listeners when data is modified (create, update, delete).
-
-> Redis is **optional** — the application degrades gracefully if Redis is unavailable (cache misses, in-memory rate limiting fallback).
-
----
-
-## 📤 File Uploads
-
-Supports three storage providers, configured automatically:
-
-| Provider | Config Required | Best For |
-|----------|----------------|----------|
-| **Cloudinary** | `CLOUD_NAME`, `CLOUD_API_KEY`, `CLOUD_API_SECRET` | Production (images, auto-optimization) |
-| **AWS S3** | `AWS_ACCESS_KEY`, `AWS_SECRET_KEY`, `AWS_BUCKET`, `AWS_REGION` | Production (large files, CDN) |
-| **Local** | None | Development (saved to `/uploads`) |
-
-**Upload limits:**
-
-| Context | Max Files | Accepted Types |
-|---------|-----------|---------------|
-| Product images | 5 | JPEG, PNG, WebP |
-| Review images | 3 | JPEG, PNG, WebP |
-| User avatar | 1 | JPEG, PNG, WebP |
-| Category image | 1 | JPEG, PNG, WebP |
-
----
-
-## 📧 Email Notifications
-
-Transactional emails sent via Nodemailer (SMTP). Supports any SMTP provider:
-
-| Email | Trigger | Description |
-|-------|---------|-------------|
-| **Welcome** | Registration | Welcome message with verification link |
-| **Email Verification** | Registration | Email address verification |
-| **Password Reset** | Forgot password | Reset link (expires in 10 min) |
-| **Order Confirmation** | Order created | Order details and summary |
-| **Order Status Update** | Status changed | Shipping, delivery notifications |
-| **Payment Confirmation** | Payment succeeded | Receipt and transaction ID |
-| **Low Stock Alert** | Inventory job | Alert to admins (stock ≤ threshold) |
-
-> **Development**: Use [Mailtrap](https://mailtrap.io) to catch emails without sending them to real inboxes.
-
----
-
-## ❌ Error Handling
-
-All errors follow a consistent JSON format:
-
-```json
-{
-  "success": false,
-  "message": "Human-readable error message",
-  "statusCode": 400,
-  "stack": "Error stack trace (development only)"
-}
-```
-
-**Handled error types:**
-
-| Error Type | Status Code | Example |
-|-----------|-------------|---------|
-| Validation error (Joi) | `400` | Missing required field |
-| Authentication error | `401` | Invalid/expired token |
-| Authorization error | `403` | Insufficient role/permissions |
-| Not found | `404` | Resource doesn't exist |
-| Duplicate key (Mongoose) | `409` | Email already registered |
-| Cast error (Mongoose) | `400` | Invalid ObjectId format |
-| Rate limit exceeded | `429` | Too many requests |
-| Multer file error | `400` | File too large / wrong type |
-| Server error | `500` | Unexpected internal error |
+`helmet` → `express-mongo-sanitize` → `xss-clean` → `hpp` → `compression` → `cors` → raw/2MB parsers (`/payments/webhook`, `/bulk`) → `express.json` (`10kb`) → `cookieParser` → `requestId` → `metrics` → `morgan` → `passport` → `localeMiddleware` → `rateLimit` → routes (`protect` / `optionalAuth` / `authorize` / `checkOwnership` / `idempotency` / `requireFeature` / `validate` / `auditLog`) → `notFound` → `errorHandler`.
 
 ---
 
 ## 🧪 Testing
 
-Tests are organized into three layers:
+The test suite uses **Jest**, **Supertest**, and **`mongodb-memory-server`** (15 suites, 64 tests):
 
-```bash
-tests/
-├── unit/           # Isolated function/module tests
-├── integration/    # API endpoint tests (supertest)
-├── e2e/            # Full user flow tests
-└── mocks/          # Shared test helpers & setup
+```powershell
+# Run the full test suite
+.\node_modules\.bin\jest.cmd --forceExit
+
+# Or via npm
+npm test -- --forceExit
+
+# Run a single integration phase (e.g., Phase 8 / phase14.test.js)
+.\node_modules\.bin\jest.cmd tests/integration/phase14.test.js --forceExit --verbose
 ```
-
-### Running Tests
-
-```bash
-npm test                  # Run all tests
-npm run test:unit         # Unit tests only
-npm run test:integration  # Integration tests only
-npm run test:e2e          # End-to-end tests only
-npm run test:watch        # Watch mode (re-run on save)
-npm run test:coverage     # Generate coverage report → /coverage
-```
-
-### Test Configuration
-
-- **Framework**: Jest
-- **HTTP Testing**: Supertest
-- **Timeout**: 30 seconds
-- **Environment**: `node`
 
 ---
 
 ## 📚 API Documentation (Swagger)
 
-Interactive API documentation is available in development mode:
-
-- **Swagger UI**: `http://localhost:5000/api/v1/docs`
-- **OpenAPI Spec (JSON)**: `http://localhost:5000/api/v1/docs.json`
-- **OpenAPI Spec (YAML)**: [`src/docs/openapi.yaml`](src/docs/openapi.yaml)
-
-> ⚠️ Swagger UI is **disabled in production** for security.
-
----
-
-## 🚢 Deployment
-
-### Environment Setup
-
-```bash
-NODE_ENV=production
-```
-
-### Docker (recommended)
-
-```dockerfile
-FROM node:18-alpine
-WORKDIR /app
-COPY package*.json ./
-RUN npm ci --production
-COPY . .
-EXPOSE 5000
-HEALTHCHECK --interval=30s --timeout=3s \
-  CMD wget --spider http://localhost:5000/api/v1/health || exit 1
-CMD ["node", "src/server.js"]
-```
-
-### Process Manager (PM2)
-
-```bash
-npm install -g pm2
-pm2 start src/server.js --name ecommerce-api -i max
-pm2 save
-pm2 startup
-```
-
-### Stripe Webhook (Local Testing)
-
-```bash
-stripe listen --forward-to localhost:5000/api/v1/payments/webhook
-```
-
-### Production Checklist
-
-- [ ] Set `NODE_ENV=production`
-- [ ] Use strong, unique `JWT_SECRET` and `JWT_REFRESH_SECRET`
-- [ ] Configure production MongoDB (Atlas recommended)
-- [ ] Configure production Redis (Upstash / ElastiCache)
-- [ ] Set up Cloudinary or S3 for file storage
-- [ ] Configure production SMTP (SendGrid, SES, etc.)
-- [ ] Set real Stripe keys (`sk_live_...`)
-- [ ] Enable HTTPS (TLS termination at load balancer / reverse proxy)
-- [ ] Set `CLIENT_URL` to your production frontend domain
-- [ ] Configure log rotation for Winston log files
-
----
-
-## 🤝 Contributing
-
-1. **Fork** the repository
-2. **Create** a feature branch (`git checkout -b feature/amazing-feature`)
-3. **Commit** your changes (`git commit -m 'feat: add amazing feature'`)
-4. **Push** to the branch (`git push origin feature/amazing-feature`)
-5. **Open** a Pull Request
-
-### Commit Convention
-
-This project follows [Conventional Commits](https://www.conventionalcommits.org/):
-
-| Prefix | Usage |
-|--------|-------|
-| `feat:` | New feature |
-| `fix:` | Bug fix |
-| `docs:` | Documentation changes |
-| `refactor:` | Code refactoring |
-| `test:` | Adding or updating tests |
-| `chore:` | Maintenance tasks |
-
----
-
-## 📄 License
-
-This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) file for details.
-
----
-
-<p align="center">
-  Built with ❤️ by <a href="https://github.com/Ritesh-907">Ritesh</a>
-</p>
+- **Swagger UI** (non-production): `http://localhost:5000/api/v1/docs`
+- **OpenAPI JSON**: `http://localhost:5000/api/v1/docs.json`
+- **OpenAPI YAML**: [`src/docs/openapi.yaml`](src/docs/openapi.yaml)

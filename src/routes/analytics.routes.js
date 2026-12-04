@@ -60,4 +60,10 @@ router.get('/top-categories', analyticsController.getTopCategories);
 // GET /api/v1/analytics/user-growth
 router.get('/user-growth', analyticsController.getUserGrowth);
 
+// GET /api/v1/analytics/funnel
+router.get('/funnel', analyticsController.getConversionFunnel);
+
+// GET /api/v1/analytics/cohorts
+router.get('/cohorts', analyticsController.getCohortRetention);
+
 module.exports = router;

@@ -11,9 +11,10 @@ const Order      = require('../models/Order');
 const Cart       = require('../models/Cart');
 const Wishlist   = require('../models/Wishlist');
 const RefreshToken = require('../models/RefreshToken');
-const authService  = require('../services/auth.service');
-const uploadService = require('../services/upload.service');
-const cacheService  = require('../services/cache.service');
+const authService    = require('../services/auth.service');
+const uploadService  = require('../services/upload.service');
+const cacheService   = require('../services/cache.service');
+const privacyService = require('../services/privacy.service');
 const asyncHandler  = require('../utils/asyncHandler');
 const AppError      = require('../utils/AppError');
 const { successResponse, createdResponse, paginatedResponse } = require('../utils/response');
@@ -118,6 +119,26 @@ exports.deleteMe = asyncHandler(async (req, res) => {
 
   logger.info('Account self-deactivated', { userId: req.user._id });
   successResponse(res, null, 'Your account has been deactivated.');
+});
+
+// ── GDPR Data Export & Anonymized Erasure ─────────────────────────────────────
+
+exports.exportMyData = asyncHandler(async (req, res) => {
+  const data = await privacyService.exportUserData(req.user._id);
+  successResponse(res, { export: data }, 'User data exported successfully.');
+});
+
+exports.eraseMyAccount = asyncHandler(async (req, res) => {
+  const result = await privacyService.eraseUserAccount(req.user._id, req.body || {});
+
+  res.clearCookie('refreshToken', {
+    httpOnly: true,
+    secure:   process.env.NODE_ENV === 'production',
+    sameSite: 'strict',
+  });
+
+  logger.info('Account erased (GDPR anonymized)', { userId: req.user._id });
+  successResponse(res, result, 'Your account and personal data have been erased.');
 });
 
 // ── Address management ────────────────────────────────────────────────────────

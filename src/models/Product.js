@@ -47,6 +47,11 @@ const VariantSchema = new mongoose.Schema(
       default: 0,
       min:     [0, 'Variant stock cannot be negative.'],
     },
+    reserved: {
+      type:    Number,
+      default: 0,
+      min:     [0, 'Variant reserved stock cannot be negative.'],
+    },
     images: {
       type:    [ImageSchema],
       default: [],
@@ -124,6 +129,12 @@ const ProductSchema = new mongoose.Schema(
       min:     [0, 'Stock cannot be negative.'],
     },
 
+    reserved: {
+      type:    Number,
+      default: 0,
+      min:     [0, 'Reserved stock cannot be negative.'],
+    },
+
     // Cumulative units sold — incremented by order.service on each purchase
     sold: {
       type:    Number,
@@ -168,9 +179,34 @@ const ProductSchema = new mongoose.Schema(
       default: [],
     },
 
+    // Wholesale / tiered bulk quantity pricing
+    bulkPricing: {
+      type: [
+        {
+          minQuantity: { type: Number, required: true, min: 2 },
+          unitPrice:   { type: Number, required: true, min: 0 },
+        },
+      ],
+      default: [],
+    },
+
     views: {
       type:    Number,
       default: 0,
+    },
+
+    // Multi-language i18n translations keyed by locale (e.g. 'es', 'fr', 'de')
+    translations: {
+      type: Map,
+      of: new mongoose.Schema(
+        {
+          name:        { type: String, trim: true },
+          description: { type: String, trim: true },
+          shortDesc:   { type: String, trim: true },
+        },
+        { _id: false }
+      ),
+      default: {},
     },
 
     isFeatured:  { type: Boolean, default: false },

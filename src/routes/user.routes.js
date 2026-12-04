@@ -57,6 +57,20 @@ router.delete(
   userController.deleteMe
 );
 
+// GET /me/export-data — GDPR portable user data export
+router.get(
+  '/me/export-data',
+  auditLog('GDPR_DATA_EXPORT'),
+  userController.exportMyData
+);
+
+// POST /me/erase — GDPR account anonymization & erasure
+router.post(
+  '/me/erase',
+  auditLog('GDPR_ACCOUNT_ERASE'),
+  userController.eraseMyAccount
+);
+
 // ── Address management ────────────────────────────────────────────────────────
 
 router.post(

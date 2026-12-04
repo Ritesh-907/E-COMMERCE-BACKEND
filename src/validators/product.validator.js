@@ -139,6 +139,16 @@ const createProductSchema = Joi.object({
     )
     .optional(),
 
+  bulkPricing: Joi.array()
+    .items(
+      Joi.object({
+        minQuantity: Joi.number().integer().min(2).required(),
+        unitPrice:   Joi.number().positive().precision(2).required(),
+      })
+    )
+    .max(10)
+    .optional(),
+
   isFeatured:  Joi.boolean().optional(),
   isPublished: Joi.boolean().optional().default(false),
 
@@ -156,6 +166,17 @@ const createProductSchema = Joi.object({
     .messages({
       'object.base': 'Attributes must be a key-value object.',
     }),
+
+  translations: Joi.object()
+    .pattern(
+      Joi.string().min(2).max(5),
+      Joi.object({
+        name:        Joi.string().trim().min(2).max(200).optional(),
+        description: Joi.string().trim().min(5).max(5000).optional(),
+        shortDesc:   Joi.string().trim().max(200).optional(),
+      })
+    )
+    .optional(),
 });
 
 // ── updateProductSchema ───────────────────────────────────────────────────────
@@ -170,6 +191,9 @@ const updateProductSchema = createProductSchema
     (schema) => schema.optional()
   )
   .keys({
+    // Prevent createProductSchema's default(false) from unpublishing on partial PATCH
+    isPublished: Joi.boolean().optional(),
+
     // Array of Cloudinary public_ids to delete from the existing images
     removeImages: Joi.array()
       .items(Joi.string().trim())

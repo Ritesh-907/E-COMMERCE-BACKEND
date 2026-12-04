@@ -15,6 +15,8 @@
     "seed:clear": "node scripts/seed.js --destroy",
     "create-admin": "node scripts/createAdmin.js",
     "reset-db": "node scripts/resetDatabase.js",
+    "postman": "node scripts/generatePostman.js",
+    "postman:sync": "node scripts/generatePostman.js --sync",
     "test": "jest",
     "test:unit": "jest tests/unit",
     "test:integration": "jest tests/integration",

@@ -18,6 +18,7 @@ const {
   registerSchema,
   loginSchema,
   forgotPasswordSchema,
+  resendVerificationSchema,
   resetPasswordSchema,
 } = require('../validators/auth.validator');
 
@@ -67,6 +68,14 @@ router.patch(
 
 // GET /api/v1/auth/verify-email/:token
 router.get('/verify-email/:token', authController.verifyEmail);
+
+// POST /api/v1/auth/resend-verification
+router.post(
+  '/resend-verification',
+  authLimiter,
+  validate(resendVerificationSchema),
+  authController.resendVerification
+);
 
 // ── Google OAuth ──────────────────────────────────────────────────────────────
 

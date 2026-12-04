@@ -8,8 +8,10 @@
 const mongoose     = require('mongoose');
 const Product      = require('../models/Product');
 const Review       = require('../models/Review');
-const uploadService  = require('../services/upload.service');
-const cacheService   = require('../services/cache.service');
+const uploadService    = require('../services/upload.service');
+const cacheService     = require('../services/cache.service');
+const discoveryService = require('../services/discovery.service');
+const currencyService  = require('../services/currency.service');
 const asyncHandler   = require('../utils/asyncHandler');
 const AppError       = require('../utils/AppError');
 const APIFeatures    = require('../utils/apiFeatures');
@@ -18,6 +20,7 @@ const { getPaginationParams, buildPaginationMeta } = require('../utils/paginatio
 const { CACHE_TTL, MAX_PRODUCT_IMAGES } = require('../utils/constants');
 
 const PRODUCT_CACHE_PATTERN = 'cache:/api/v1/products*';
+const getProductEmitter = () => require('../events/product.events');
 
 // ── getAllProducts ────────────────────────────────────────────────────────────
 
@@ -36,9 +39,22 @@ exports.getAllProducts = asyncHandler(async (req, res) => {
     Product.countDocuments({ ...baseFilter, ...features.query.getFilter() }),
   ]);
 
+  const locale       = req.locale || 'en';
+  const currencyCode = req.currency || 'USD';
+  const currencyInfo =
+    currencyCode !== 'USD'
+      ? await currencyService.getCurrencyInfo(currencyCode)
+      : null;
+
+  const transformed = products.map((p) => {
+    let item = currencyService.localizeDocument(p, locale);
+    if (currencyInfo) item = currencyService.attachDisplayCurrency(item, currencyInfo);
+    return item;
+  });
+
   paginatedResponse(
     res,
-    products,
+    transformed,
     buildPaginationMeta(total, features.page, features.limit)
   );
 });
@@ -62,6 +78,11 @@ exports.getProductById = asyncHandler(async (req, res) => {
   // Increment view count asynchronously — don't await
   Product.findByIdAndUpdate(product._id, { $inc: { views: 1 } }).exec();
 
+  // Record per-user recently viewed history if authenticated
+  if (req.user?._id) {
+    discoveryService.recordProductView(req.user._id, product._id).catch(() => {});
+  }
+
   // Fetch 3 most recent reviews as a preview
   const recentReviews = await Review.find({ product: product._id })
     .sort('-createdAt')
@@ -69,7 +90,13 @@ exports.getProductById = asyncHandler(async (req, res) => {
     .populate('user', 'name avatar')
     .lean();
 
-  successResponse(res, { product, recentReviews });
+  let formattedProduct = currencyService.localizeDocument(product, req.locale || 'en');
+  if (req.currency && req.currency !== 'USD') {
+    const currencyInfo = await currencyService.getCurrencyInfo(req.currency);
+    formattedProduct = currencyService.attachDisplayCurrency(formattedProduct, currencyInfo);
+  }
+
+  successResponse(res, { product: formattedProduct, recentReviews });
 });
 
 // ── createProduct ─────────────────────────────────────────────────────────────
@@ -132,11 +159,21 @@ exports.updateProduct = asyncHandler(async (req, res) => {
     delete req.body.removeImages; // don't let it overwrite the computed images array
   }
 
+  // Snapshot stock & price before updates so we can emit alert events
+  const prevStock = product.stock;
+  const prevPrice = product.price;
+  const prevVariantMap = new Map(
+    (product.variants || []).map((v) => [
+      v._id.toString(),
+      { stock: v.stock, price: v.price },
+    ])
+  );
+
   // Apply scalar field updates (slug regenerates in pre-save if name changed)
   const allowedFields = [
     'name', 'description', 'shortDesc', 'price', 'comparePrice',
     'category', 'stock', 'sku', 'brand', 'attributes', 'tags',
-    'isFeatured', 'isPublished',
+    'variants', 'bulkPricing', 'translations', 'isFeatured', 'isPublished',
   ];
   allowedFields.forEach((f) => {
     if (req.body[f] !== undefined) product[f] = req.body[f];
@@ -144,6 +181,29 @@ exports.updateProduct = asyncHandler(async (req, res) => {
 
   await product.save();
   await cacheService.flush(PRODUCT_CACHE_PATTERN);
+
+  // Emit domain events for back-in-stock and price-drop alerts
+  const emitter = getProductEmitter();
+  const restockedVariantIds = (product.variants || [])
+    .filter((v) => {
+      const prev = prevVariantMap.get(v._id.toString());
+      return prev && prev.stock === 0 && v.stock > 0;
+    })
+    .map((v) => v._id);
+
+  if ((prevStock === 0 && product.stock > 0) || restockedVariantIds.length > 0) {
+    emitter.emit('product.backInStock', {
+      product,
+      variantIds: restockedVariantIds,
+    });
+  }
+
+  if (product.price < prevPrice) {
+    emitter.emit('product.priceDropped', {
+      product,
+      oldPrice: prevPrice,
+    });
+  }
 
   successResponse(res, { product }, 'Product updated successfully.');
 });
@@ -215,4 +275,41 @@ exports.getRelatedProducts = asyncHandler(async (req, res) => {
     .lean();
 
   successResponse(res, { products: related });
+});
+
+// ── Faceted Search, Autocomplete & Recommendations ────────────────────────────
+
+exports.searchWithFacets = asyncHandler(async (req, res) => {
+  const result = await discoveryService.facetedSearch(req.query);
+  paginatedResponse(res, result.products, {
+    ...buildPaginationMeta(result.total, result.page, result.limit),
+    facets: result.facets,
+  });
+});
+
+exports.autocomplete = asyncHandler(async (req, res) => {
+  const suggestions = await discoveryService.autocompleteProducts(
+    req.query.q,
+    req.query.limit
+  );
+  successResponse(res, { suggestions });
+});
+
+exports.getRecentlyViewedProducts = asyncHandler(async (req, res) => {
+  const products = await discoveryService.getRecentlyViewed(
+    req.user._id,
+    req.query.limit
+  );
+  successResponse(res, { products, count: products.length });
+});
+
+exports.getFrequentlyBoughtTogether = asyncHandler(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    throw new AppError('Invalid product ID.', 400);
+  }
+  const products = await discoveryService.getFrequentlyBoughtTogether(
+    req.params.id,
+    req.query.limit
+  );
+  successResponse(res, { products });
 });

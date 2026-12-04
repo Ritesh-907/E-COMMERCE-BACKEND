@@ -13,6 +13,8 @@ const mongoose = require('mongoose');
 const Order    = require('../models/Order');
 const User     = require('../models/User');
 const Product  = require('../models/Product');
+const Cart     = require('../models/Cart');
+const Return   = require('../models/Return');
 const logger   = require('../utils/logger');
 
 // ── Date helpers ──────────────────────────────────────────────────────────────
@@ -297,6 +299,128 @@ async function getUserStats() {
   };
 }
 
+// ── getConversionFunnel ───────────────────────────────────────────────────────
+
+/**
+ * Compute conversion funnel, AOV, repeat-buyer rate, and return rate.
+ */
+async function getConversionFunnel() {
+  const [
+    totalUsers,
+    usersWithCarts,
+    orderSummary,
+    returnedOrders,
+    repeatBuyersAgg,
+  ] = await Promise.all([
+    User.countDocuments({ isActive: true }),
+    Cart.countDocuments({ 'items.0': { $exists: true } }),
+    Order.aggregate([
+      {
+        $group: {
+          _id:             null,
+          totalOrders:     { $sum: 1 },
+          paidOrders:      { $sum: { $cond: ['$isPaid', 1, 0] } },
+          deliveredOrders: { $sum: { $cond: ['$isDelivered', 1, 0] } },
+          paidRevenue:     { $sum: { $cond: ['$isPaid', '$totalPrice', 0] } },
+        },
+      },
+    ]),
+    Return.distinct('order', { status: { $ne: 'cancelled' } }),
+    Order.aggregate([
+      { $match: { orderStatus: { $ne: 'cancelled' } } },
+      { $group: { _id: '$user', orderCount: { $sum: 1 } } },
+      {
+        $group: {
+          _id:          null,
+          totalBuyers:  { $sum: 1 },
+          repeatBuyers: { $sum: { $cond: [{ $gte: ['$orderCount', 2] }, 1, 0] } },
+        },
+      },
+    ]),
+  ]);
+
+  const os = orderSummary[0] || {
+    totalOrders:     0,
+    paidOrders:      0,
+    deliveredOrders: 0,
+    paidRevenue:     0,
+  };
+  const rb = repeatBuyersAgg[0] || { totalBuyers: 0, repeatBuyers: 0 };
+
+  const pct = (num, den) => (den > 0 ? Math.round((num / den) * 10000) / 100 : 0);
+  const aov = os.paidOrders > 0 ? Math.round((os.paidRevenue / os.paidOrders) * 100) / 100 : 0;
+
+  return {
+    totalUsers,
+    usersWithCarts,
+    totalOrders:            os.totalOrders,
+    paidOrders:             os.paidOrders,
+    deliveredOrders:        os.deliveredOrders,
+    returnedOrders:         returnedOrders.length,
+    totalBuyers:            rb.totalBuyers,
+    repeatBuyers:           rb.repeatBuyers,
+    averageOrderValue:      aov,
+    paidConversionRate:     pct(os.paidOrders, os.totalOrders),
+    deliveryCompletionRate: pct(os.deliveredOrders, os.paidOrders),
+    returnRate:             pct(returnedOrders.length, os.totalOrders),
+    repeatBuyerRate:        pct(rb.repeatBuyers, rb.totalBuyers),
+  };
+}
+
+// ── getCohortRetention ────────────────────────────────────────────────────────
+
+/**
+ * Group users by registration month (YYYY-MM) and summarize order activity.
+ */
+async function getCohortRetention() {
+  const cohorts = await User.aggregate([
+    {
+      $lookup: {
+        from:         'orders',
+        localField:   '_id',
+        foreignField: 'user',
+        as:           'orders',
+      },
+    },
+    {
+      $project: {
+        cohortMonth: { $dateToString: { format: '%Y-%m', date: '$createdAt' } },
+        orderCount:  { $size: '$orders' },
+        totalSpend:  {
+          $sum: {
+            $map: {
+              input: '$orders',
+              as:    'o',
+              in:    { $cond: ['$$o.isPaid', '$$o.totalPrice', 0] },
+            },
+          },
+        },
+      },
+    },
+    {
+      $group: {
+        _id:          '$cohortMonth',
+        users:        { $sum: 1 },
+        buyers:       { $sum: { $cond: [{ $gte: ['$orderCount', 1] }, 1, 0] } },
+        repeatBuyers: { $sum: { $cond: [{ $gte: ['$orderCount', 2] }, 1, 0] } },
+        totalOrders:  { $sum: '$orderCount' },
+        totalSpend:   { $sum: '$totalSpend' },
+      },
+    },
+    { $sort: { _id: -1 } },
+    { $limit: 12 },
+  ]);
+
+  return cohorts.map((c) => ({
+    cohortMonth:  c._id,
+    users:        c.users,
+    buyers:       c.buyers,
+    repeatBuyers: c.repeatBuyers,
+    totalOrders:  c.totalOrders,
+    totalSpend:   Math.round(c.totalSpend * 100) / 100,
+  }));
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 
 module.exports = {
@@ -304,4 +428,6 @@ module.exports = {
   getRevenueByPeriod,
   getTopSellingProducts,
   getUserStats,
+  getConversionFunnel,
+  getCohortRetention,
 };

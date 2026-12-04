@@ -64,31 +64,91 @@ async function sendTokenResponse(user, statusCode, req, res) {
   });
 }
 
-// ── register ──────────────────────────────────────────────────────────────────
+// ── Helper: send verification email (non-blocking) ───────────────────────────
 
-exports.register = asyncHandler(async (req, res) => {
-  const { name, email, password } = req.body;
-
-  const existing = await User.findOne({ email: email.toLowerCase() });
-  if (existing) throw new AppError("Email is already registered.", 400);
-
-  const user = await User.create({ name, email, password });
-
-  const rawToken = user.getEmailVerifyToken();
-  await user.save({ validateBeforeSave: false });
-
-  // Fire-and-forget — don't let email failure block registration
+function dispatchVerificationEmail(user, rawToken) {
   emailService.sendVerificationEmail(user, rawToken).catch((err) => {
     logger.error("Failed to send verification email", {
       userId: user._id,
       error: err.message,
     });
   });
+}
+
+// ── register ──────────────────────────────────────────────────────────────────
+
+exports.register = asyncHandler(async (req, res) => {
+  const { name, email, password } = req.body;
+  const normalizedEmail = email.toLowerCase();
+
+  const existing = await User.findOne({ email: normalizedEmail }).select(
+    "+emailVerifyExpire",
+  );
+
+  if (existing) {
+    if (existing.isVerified) {
+      throw new AppError("Email is already registered.", 400);
+    }
+
+    const tokenStillValid =
+      existing.emailVerifyExpire &&
+      existing.emailVerifyExpire.getTime() > Date.now();
+
+    if (tokenStillValid) {
+      throw new AppError(
+        "Email is already registered. Please check your email or request a new verification link.",
+        400,
+      );
+    }
+
+    // Previous unverified registration expired — refresh credentials and issue a new verification token
+    existing.name = name;
+    existing.password = password;
+    const rawToken = existing.getEmailVerifyToken();
+    await existing.save();
+
+    dispatchVerificationEmail(existing, rawToken);
+
+    return createdResponse(
+      res,
+      null,
+      "Verification token had expired; registration refreshed. Please check your email to verify your account.",
+    );
+  }
+
+  const user = await User.create({ name, email: normalizedEmail, password });
+
+  const rawToken = user.getEmailVerifyToken();
+  await user.save({ validateBeforeSave: false });
+
+  dispatchVerificationEmail(user, rawToken);
 
   createdResponse(
     res,
     null,
     "Registration successful. Please check your email to verify your account.",
+  );
+});
+
+// ── resendVerification ────────────────────────────────────────────────────────
+
+exports.resendVerification = asyncHandler(async (req, res) => {
+  const { email } = req.body;
+
+  const user = await User.findOne({ email: email.toLowerCase() });
+
+  // Generic response prevents email enumeration while issuing a fresh token for unverified accounts
+  if (user && !user.isVerified && user.isActive) {
+    const rawToken = user.getEmailVerifyToken();
+    await user.save({ validateBeforeSave: false });
+    dispatchVerificationEmail(user, rawToken);
+    logger.info("Verification email re-sent", { userId: user._id, ip: req.ip });
+  }
+
+  successResponse(
+    res,
+    null,
+    "If that email is registered and unverified, a new verification link has been sent.",
   );
 });
 

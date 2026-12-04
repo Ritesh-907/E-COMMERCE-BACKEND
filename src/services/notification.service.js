@@ -8,8 +8,24 @@
  */
 
 const Notification = require('../models/Notification');
+const User         = require('../models/User');
 const AppError     = require('../utils/AppError');
 const logger       = require('../utils/logger');
+const { NOTIFICATION_TYPE } = require('../utils/enums');
+
+const DEFAULT_PREFERENCES = Object.freeze({
+  inApp:        true,
+  email:        true,
+  orderUpdates: true,
+  promotions:   true,
+  stockAlerts:  true,
+});
+
+const TYPE_TO_PREF_KEY = Object.freeze({
+  [NOTIFICATION_TYPE.ORDER]: 'orderUpdates',
+  [NOTIFICATION_TYPE.PROMO]: 'promotions',
+  [NOTIFICATION_TYPE.STOCK]: 'stockAlerts',
+});
 
 // Lazy import — sockets/index.js is initialised after this module loads
 const getIO = () => {
@@ -20,10 +36,19 @@ const getIO = () => {
   }
 };
 
+const getCacheService = () => {
+  try {
+    return require('./cache.service');
+  } catch {
+    return null;
+  }
+};
+
 // ── createNotification ────────────────────────────────────────────────────────
 
 /**
- * Persist a notification and push it to the user's socket room.
+ * Persist a notification and push it to the user's socket room,
+ * respecting the user's notificationPreferences unless force=true.
  *
  * @param  {{
  *   userId:   string|ObjectId,
@@ -31,11 +56,28 @@ const getIO = () => {
  *   title:    string,
  *   message:  string,
  *   link?:    string,
- *   metadata?: object
+ *   metadata?: object,
+ *   force?:   boolean
  * }} payload
- * @returns {Promise<NotificationDocument>}
+ * @returns {Promise<NotificationDocument|null>}
  */
-async function createNotification({ userId, type, title, message, link, metadata }) {
+async function createNotification({ userId, type, title, message, link, metadata, force = false }) {
+  if (!force) {
+    const userDoc = await User.findById(userId)
+      .select('notificationPreferences')
+      .lean();
+    const prefs = { ...DEFAULT_PREFERENCES, ...(userDoc?.notificationPreferences || {}) };
+
+    if (prefs.inApp === false) {
+      return null;
+    }
+
+    const prefKey = TYPE_TO_PREF_KEY[type];
+    if (prefKey && prefs[prefKey] === false) {
+      return null;
+    }
+  }
+
   // 1. Persist to DB
   const notification = await Notification.create({
     user: userId,
@@ -142,19 +184,27 @@ async function getUnreadCount(userId) {
  *   totalPages:    number
  * }>}
  */
-async function getUserNotifications(userId, page = 1, limit = 20) {
+async function getUserNotifications(userId, page = 1, limit = 20, filters = {}) {
   const safePage  = Math.max(1, page);
   const safeLimit = Math.min(50, Math.max(1, limit));
   const skip      = (safePage - 1) * safeLimit;
 
+  const query = { user: userId };
+  if (filters.unreadOnly) {
+    query.isRead = false;
+  }
+  if (filters.type) {
+    query.type = filters.type;
+  }
+
   const [notifications, total, unreadCount] = await Promise.all([
-    Notification.find({ user: userId })
+    Notification.find(query)
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(safeLimit)
       .lean(),
 
-    Notification.countDocuments({ user: userId }),
+    Notification.countDocuments(query),
 
     Notification.getUnreadCount(userId),
   ]);
@@ -190,6 +240,82 @@ async function deleteNotification(notificationId, userId) {
   }
 }
 
+// ── clearReadNotifications ────────────────────────────────────────────────────
+
+/**
+ * Delete all read notifications for a user.
+ *
+ * @param  {string|ObjectId} userId
+ * @returns {Promise<{ deletedCount: number }>}
+ */
+async function clearReadNotifications(userId) {
+  const result = await Notification.deleteMany({ user: userId, isRead: true });
+  return { deletedCount: result.deletedCount || 0 };
+}
+
+// ── Notification Preferences ──────────────────────────────────────────────────
+
+/**
+ * Get the user's notification preferences with defaults applied.
+ *
+ * @param  {string|ObjectId} userId
+ * @returns {Promise<object>}
+ */
+async function getPreferences(userId) {
+  const user = await User.findById(userId)
+    .select('notificationPreferences')
+    .lean();
+
+  if (!user) {
+    throw new AppError('User not found.', 404);
+  }
+
+  return {
+    ...DEFAULT_PREFERENCES,
+    ...(user.notificationPreferences || {}),
+  };
+}
+
+/**
+ * Update one or more notification preference flags for a user.
+ *
+ * @param  {string|ObjectId} userId
+ * @param  {object} updates
+ * @returns {Promise<object>}
+ */
+async function updatePreferences(userId, updates) {
+  const allowedKeys = Object.keys(DEFAULT_PREFERENCES);
+  const setPayload  = {};
+
+  for (const key of allowedKeys) {
+    if (updates[key] !== undefined) {
+      setPayload[`notificationPreferences.${key}`] = Boolean(updates[key]);
+    }
+  }
+
+  const user = await User.findByIdAndUpdate(
+    userId,
+    { $set: setPayload },
+    { new: true, runValidators: true }
+  )
+    .select('notificationPreferences')
+    .lean();
+
+  if (!user) {
+    throw new AppError('User not found.', 404);
+  }
+
+  const cache = getCacheService();
+  if (cache) {
+    cache.del(`user:${userId}`).catch(() => {});
+  }
+
+  return {
+    ...DEFAULT_PREFERENCES,
+    ...(user.notificationPreferences || {}),
+  };
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 
 module.exports = {
@@ -199,4 +325,7 @@ module.exports = {
   getUnreadCount,
   getUserNotifications,
   deleteNotification,
+  clearReadNotifications,
+  getPreferences,
+  updatePreferences,
 };

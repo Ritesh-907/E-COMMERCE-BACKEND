@@ -91,6 +91,82 @@ const STORAGE_PROVIDER = Object.freeze({
   LOCAL:      'local',
 });
 
+// ── Wallet transaction type & source ──────────────────────────────────────────
+
+const WALLET_TX_TYPE = Object.freeze({
+  CREDIT: 'credit',
+  DEBIT:  'debit',
+});
+
+const WALLET_TX_SOURCE = Object.freeze({
+  TOPUP:            'topup',
+  ORDER_PAYMENT:    'order_payment',
+  ORDER_REFUND:     'order_refund',
+  RETURN_REFUND:    'return_refund',
+  ADMIN_ADJUSTMENT: 'admin_adjustment',
+  GIFT_CARD:        'gift_card',
+  LOYALTY_REDEEM:   'loyalty_redeem',
+});
+
+// ── Product alert type ────────────────────────────────────────────────────────
+
+const PRODUCT_ALERT_TYPE = Object.freeze({
+  BACK_IN_STOCK: 'back_in_stock',
+  PRICE_DROP:    'price_drop',
+});
+
+// ── Shipping method ───────────────────────────────────────────────────────────
+
+const SHIPPING_METHOD = Object.freeze({
+  STANDARD:  'standard',
+  EXPRESS:   'express',
+  OVERNIGHT: 'overnight',
+});
+
+// ── Marketplace / Seller enums ────────────────────────────────────────────────
+
+const SELLER_VERIFICATION_STATUS = Object.freeze({
+  PENDING:   'pending',
+  APPROVED:  'approved',
+  REJECTED:  'rejected',
+  SUSPENDED: 'suspended',
+});
+
+const SUB_ORDER_PAYOUT_STATUS = Object.freeze({
+  PENDING:   'pending',
+  AVAILABLE: 'available',
+  PAID:      'paid',
+  REVERSED:  'reversed',
+});
+
+const PAYOUT_STATUS = Object.freeze({
+  REQUESTED:  'requested',
+  PROCESSING: 'processing',
+  PAID:       'paid',
+  REJECTED:   'rejected',
+  FAILED:     'failed',
+});
+
+const PAYOUT_DESTINATION = Object.freeze({
+  STRIPE_CONNECT: 'stripe_connect',
+  BANK_TRANSFER:  'bank_transfer',
+  WALLET:         'wallet',
+});
+
+// ── Subscriptions / Auto-Reorder ──────────────────────────────────────────────
+
+const SUBSCRIPTION_INTERVAL = Object.freeze({
+  WEEKLY:   'weekly',
+  BIWEEKLY: 'biweekly',
+  MONTHLY:  'monthly',
+});
+
+const SUBSCRIPTION_STATUS = Object.freeze({
+  ACTIVE:    'active',
+  PAUSED:    'paused',
+  CANCELLED: 'cancelled',
+});
+
 // ─────────────────────────────────────────────────────────────────────────────
 
 module.exports = {
@@ -103,4 +179,14 @@ module.exports = {
   NOTIFICATION_TYPE,
   REVIEW_SORT,
   STORAGE_PROVIDER,
+  WALLET_TX_TYPE,
+  WALLET_TX_SOURCE,
+  PRODUCT_ALERT_TYPE,
+  SHIPPING_METHOD,
+  SELLER_VERIFICATION_STATUS,
+  SUB_ORDER_PAYOUT_STATUS,
+  PAYOUT_STATUS,
+  PAYOUT_DESTINATION,
+  SUBSCRIPTION_INTERVAL,
+  SUBSCRIPTION_STATUS,
 };

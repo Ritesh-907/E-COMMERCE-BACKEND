@@ -11,7 +11,7 @@
  */
 
 const Joi = require('joi');
-const { ORDER_STATUS, PAYMENT_METHOD, PAYMENT_STATUS } = require('../utils/enums');
+const { ORDER_STATUS, PAYMENT_METHOD, PAYMENT_STATUS, SHIPPING_METHOD } = require('../utils/enums');
 
 // ── Reusable sub-schemas ──────────────────────────────────────────────────────
 
@@ -84,6 +84,8 @@ const createOrderSchema = Joi.object({
           .required()
           .messages({ 'any.required': 'Product ID is required for each item.' }),
 
+        variantId: objectId.optional().allow(null),
+
         quantity: Joi.number()
           .integer()
           .min(1)
@@ -137,6 +139,15 @@ const createOrderSchema = Joi.object({
     .messages({
       'string.max': 'Order notes must not exceed 500 characters.',
     }),
+
+  shippingMethod: Joi.string()
+    .valid(...Object.values(SHIPPING_METHOD))
+    .optional()
+    .default(SHIPPING_METHOD.STANDARD),
+
+  reservationId: objectId.optional().allow(null),
+
+  giftCardCode: Joi.string().trim().uppercase().min(4).max(32).optional(),
 });
 
 // ── updateOrderStatusSchema ───────────────────────────────────────────────────
@@ -198,6 +209,63 @@ const trackingSchema = Joi.object({
   autoShip: Joi.boolean().optional().default(true),
 });
 
+// ── shippingQuoteSchema ───────────────────────────────────────────────────────
+
+const shippingQuoteSchema = Joi.object({
+  items: Joi.array()
+    .items(
+      Joi.object({
+        product:   objectId.required(),
+        variantId: objectId.optional().allow(null),
+        quantity:  Joi.number().integer().min(1).max(100).required(),
+      })
+    )
+    .min(1)
+    .max(50)
+    .required(),
+
+  shippingAddress: Joi.object({
+    country: Joi.string().trim().min(2).max(100).optional().default('US'),
+    state:   Joi.string().trim().max(100).optional(),
+    zip:     Joi.string().trim().max(20).optional(),
+  }).optional().default({ country: 'US' }),
+
+  shippingMethod: Joi.string()
+    .valid(...Object.values(SHIPPING_METHOD))
+    .optional()
+    .default(SHIPPING_METHOD.STANDARD),
+
+  couponCode: Joi.string().trim().uppercase().min(3).max(20).optional(),
+
+  giftCardCode: Joi.string().trim().uppercase().min(4).max(32).optional(),
+});
+
+// ── reserveStockSchema ────────────────────────────────────────────────────────
+
+const reserveStockSchema = Joi.object({
+  items: Joi.array()
+    .items(
+      Joi.object({
+        product:   objectId.required(),
+        variantId: objectId.optional().allow(null),
+        quantity:  Joi.number().integer().min(1).max(100).required(),
+      })
+    )
+    .min(1)
+    .max(50)
+    .required(),
+
+  ttlMinutes: Joi.number().integer().min(1).max(120).optional(),
+});
+
+// ── trackingEventSchema ───────────────────────────────────────────────────────
+
+const trackingEventSchema = Joi.object({
+  status:      Joi.string().trim().min(2).max(80).required(),
+  location:    Joi.string().trim().max(120).optional().allow(''),
+  description: Joi.string().trim().max(300).optional().allow(''),
+});
+
 // ─────────────────────────────────────────────────────────────────────────────
 
 module.exports = {
@@ -205,5 +273,8 @@ module.exports = {
   updateOrderStatusSchema,
   cancelOrderSchema,
   trackingSchema,
+  shippingQuoteSchema,
+  reserveStockSchema,
+  trackingEventSchema,
   shippingAddressSchema, // Exported for reuse in payment validator or tests
 };

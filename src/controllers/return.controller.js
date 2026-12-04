@@ -11,6 +11,9 @@ const Return = require('../models/Return');
 const Order = require('../models/Order');
 const paymentService = require('../services/payment.service');
 const orderService = require('../services/order.service');
+const walletService = require('../services/wallet.service');
+const loyaltyService = require('../services/loyalty.service');
+const { PAYMENT_METHOD, WALLET_TX_SOURCE } = require('../utils/enums');
 const asyncHandler = require('../utils/asyncHandler');
 const AppError = require('../utils/AppError');
 const { successResponse, createdResponse } = require('../utils/response');
@@ -205,16 +208,34 @@ exports.processRefund = asyncHandler(async (req, res) => {
   }
 
   const order = returnDoc.order;
-  let stripeRefund = null;
+  const refundTo = req.body.refundTo;
+  const shouldRefundToWallet =
+    refundTo === 'wallet' ||
+    (refundTo !== 'original_payment' && order.paymentMethod === PAYMENT_METHOD.WALLET);
 
-  // If order was paid via Stripe PaymentIntent, trigger automated refund
-  if (order.paymentResult && order.paymentResult.id) {
+  let stripeRefund = null;
+  let walletTransaction = null;
+
+  if (shouldRefundToWallet) {
+    const result = await walletService.creditWallet({
+      userId:      order.user,
+      amount:      returnDoc.refundAmount,
+      source:      WALLET_TX_SOURCE.RETURN_REFUND,
+      description: `Store credit refund for return ${returnDoc.returnNumber}`,
+      referenceId: returnDoc._id.toString(),
+      performedBy: req.user._id,
+    });
+    walletTransaction = result.transaction;
+    returnDoc.refundDestination = 'wallet';
+  } else if (order.paymentResult && order.paymentResult.id) {
+    // If order was paid via Stripe PaymentIntent, trigger automated refund
     try {
       stripeRefund = await paymentService.refundPayment(
         order.paymentResult.id,
         returnDoc.refundAmount
       );
       returnDoc.stripeRefundId = stripeRefund.id;
+      returnDoc.refundDestination = 'original_payment';
     } catch (err) {
       logger.error('Stripe refund failed during return processing', {
         returnId: returnDoc._id,
@@ -236,10 +257,16 @@ exports.processRefund = asyncHandler(async (req, res) => {
   if (req.body.adminNote) returnDoc.adminNote = req.body.adminNote;
   await returnDoc.save();
 
+  // Claw back loyalty points proportional to refund
+  await loyaltyService
+    .clawbackPointsForRefund(order.user, returnDoc.refundAmount, returnDoc._id)
+    .catch(() => {});
+
   logger.info('Return refund processed successfully', {
-    returnId:     returnDoc._id,
-    refundAmount: returnDoc.refundAmount,
-    stripeRefundId: returnDoc.stripeRefundId,
+    returnId:          returnDoc._id,
+    refundAmount:      returnDoc.refundAmount,
+    refundDestination: returnDoc.refundDestination,
+    stripeRefundId:    returnDoc.stripeRefundId,
   });
 
   eventBus.emit('order.refunded', {
@@ -253,6 +280,7 @@ exports.processRefund = asyncHandler(async (req, res) => {
     {
       return: returnDoc,
       stripeRefund,
+      walletTransaction,
     },
     'Refund processed and stock restored successfully.'
   );

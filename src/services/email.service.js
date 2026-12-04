@@ -811,6 +811,88 @@ async function sendOrderReceived(user, order) {
 //     });
 //   }
 // }
+// ── Back-in-Stock & Price-Drop Alert Emails ──────────────────────────────────
+
+/**
+ * Send a back-in-stock notification email to a subscribed customer.
+ *
+ * @param {{ name: string, email: string }} user
+ * @param {{ name: string, slug: string, price: number }} product
+ */
+async function sendBackInStockEmail(user, product) {
+  const clientUrl = process.env.CLIENT_URL || "http://localhost:3000";
+  const productUrl = `${clientUrl}/products/${product.slug}`;
+  const priceStr = `$${Number(product.price || 0).toFixed(2)}`;
+
+  const body = `
+    <p>Hello ${user.name || "there"},</p>
+    <p>Good news! <strong>${product.name}</strong> is back in stock at ${priceStr}.</p>
+    <p>Quantities may be limited — grab yours before it sells out again.</p>
+  `;
+
+  return sendEmail({
+    to: user.email,
+    subject: `Back in Stock: ${product.name}`,
+    html: buildTemplate("Back in Stock!", body, productUrl, "Shop Now"),
+  });
+}
+
+/**
+ * Send a price-drop notification email to a subscribed customer.
+ *
+ * @param {{ name: string, email: string }} user
+ * @param {{ name: string, slug: string, price: number }} product
+ * @param {number} oldPrice
+ */
+async function sendPriceDropEmail(user, product, oldPrice) {
+  const clientUrl = process.env.CLIENT_URL || "http://localhost:3000";
+  const productUrl = `${clientUrl}/products/${product.slug}`;
+  const oldStr = `$${Number(oldPrice || 0).toFixed(2)}`;
+  const newStr = `$${Number(product.price || 0).toFixed(2)}`;
+
+  const body = `
+    <p>Hello ${user.name || "there"},</p>
+    <p><strong>${product.name}</strong> just dropped in price from <s>${oldStr}</s> to <strong>${newStr}</strong>!</p>
+  `;
+
+  return sendEmail({
+    to: user.email,
+    subject: `Price Drop Alert: ${product.name} is now ${newStr}`,
+    html: buildTemplate("Price Drop Alert!", body, productUrl, "View Deal"),
+  });
+}
+
+/**
+ * Send an abandoned cart recovery reminder email.
+ *
+ * @param {{ name: string, email: string }} user
+ * @param {{ items: Array<{ quantity: number, price: number, product?: { name?: string } }> }} cart
+ */
+async function sendAbandonedCartEmail(user, cart) {
+  const clientUrl = process.env.CLIENT_URL || "http://localhost:3000";
+  const cartUrl = `${clientUrl}/cart`;
+  const itemLines = (cart.items || [])
+    .slice(0, 5)
+    .map(
+      (i) =>
+        `<li>${i.product?.name || "Item"} &times; ${i.quantity} — $${Number(i.price || 0).toFixed(2)}</li>`
+    )
+    .join("");
+
+  const body = `
+    <p>Hello ${user.name || "there"},</p>
+    <p>You left items waiting in your shopping cart:</p>
+    <ul>${itemLines}</ul>
+    <p>Complete your checkout before items sell out.</p>
+  `;
+
+  return sendEmail({
+    to: user.email,
+    subject: "You left items in your cart!",
+    html: buildTemplate("Complete Your Order", body, cartUrl, "Return to Cart"),
+  });
+}
+
 // ── Exports ───────────────────────────────────────────────────────────────────
 
 module.exports = {
@@ -822,5 +904,8 @@ module.exports = {
   sendLowStockAlert,
   sendSecurityAlertEmail,
   sendAccountDeactivatedEmail,
-  sendOrderReceived
+  sendOrderReceived,
+  sendBackInStockEmail,
+  sendPriceDropEmail,
+  sendAbandonedCartEmail,
 };

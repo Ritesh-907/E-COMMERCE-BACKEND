@@ -12,11 +12,59 @@
 const Product = require('../models/Product');
 const AppError = require('../utils/AppError');
 const logger   = require('../utils/logger');
-const {
-  TAX_RATE,
-  FREE_SHIPPING_THRESHOLD,
-  SHIPPING_COST,
-} = require('../utils/constants');
+const { TAX_RATE, FREE_SHIPPING_THRESHOLD, SHIPPING_COST } = require('../utils/constants');
+const { SHIPPING_METHOD } = require('../utils/enums');
+const taxService = require('./tax.service');
+
+const DOMESTIC_COUNTRIES = new Set(['US', 'USA', 'UNITED STATES', 'CA', 'CANADA']);
+
+function isDomesticShipping(shippingAddress = {}) {
+  const country = String(shippingAddress?.country || 'US').trim().toUpperCase();
+  return DOMESTIC_COUNTRIES.has(country);
+}
+
+/**
+ * Calculate shipping price based on subtotal, destination zone, and shipping tier.
+ */
+function calculateShippingCost(
+  itemsPrice,
+  shippingAddress = {},
+  shippingMethod = SHIPPING_METHOD.STANDARD
+) {
+  const domestic = isDomesticShipping(shippingAddress);
+
+  switch (shippingMethod) {
+    case SHIPPING_METHOD.OVERNIGHT:
+      return domestic ? 45 : 75;
+    case SHIPPING_METHOD.EXPRESS:
+      return domestic ? 25 : 45;
+    case SHIPPING_METHOD.STANDARD:
+    default:
+      if (itemsPrice >= FREE_SHIPPING_THRESHOLD && domestic) {
+        return 0;
+      }
+      return domestic ? SHIPPING_COST : 25;
+  }
+}
+
+/**
+ * Estimate delivery window in business days for a shipping method and destination.
+ */
+function estimateShippingDays(
+  shippingMethod = SHIPPING_METHOD.STANDARD,
+  shippingAddress = {}
+) {
+  const domestic = isDomesticShipping(shippingAddress);
+  switch (shippingMethod) {
+    case SHIPPING_METHOD.OVERNIGHT:
+      return domestic ? { min: 1, max: 2 } : { min: 2, max: 4 };
+    case SHIPPING_METHOD.EXPRESS:
+      return domestic ? { min: 2, max: 3 } : { min: 4, max: 7 };
+    case SHIPPING_METHOD.STANDARD:
+    default:
+      return domestic ? { min: 5, max: 7 } : { min: 10, max: 15 };
+  }
+}
 
 // Lazy-load event emitter to avoid circular dep at module load time
 const getProductEmitter = () => require('../events/product.events');
@@ -119,6 +167,21 @@ async function validateStock(items) {
  * @param  {ProductDocument[]} products — fetched product docs (same order as items)
  * @returns {Array<OrderItem>}
  */
+/**
+ * Resolve tiered wholesale unit price for a product & quantity.
+ */
+function resolveTieredUnitPrice(product, quantity, basePrice) {
+  const tiers = Array.isArray(product?.bulkPricing) ? product.bulkPricing : [];
+  if (tiers.length === 0) return basePrice;
+
+  const matched = tiers
+    .filter((t) => quantity >= t.minQuantity)
+    .sort((a, b) => b.minQuantity - a.minQuantity)[0];
+
+  if (!matched) return basePrice;
+  return Math.min(basePrice, matched.unitPrice);
+}
+
 function buildOrderItems(items, products) {
   return items.map((item, i) => {
     const product = products[i];
@@ -145,9 +208,11 @@ function buildOrderItems(items, products) {
     }
 
     const qty = item.quantity;
+    price = resolveTieredUnitPrice(product, qty, price);
 
     return {
       product:   product._id,
+      seller:    product.seller || null,
       name,
       image:     product.images?.[0]?.url || '',
       price,
@@ -177,14 +242,22 @@ function buildOrderItems(items, products) {
  *   totalPrice:     number
  * }}
  */
-function calculateOrderTotals(items, couponDoc = null) {
+function calculateOrderTotals(
+  items,
+  couponDoc = null,
+  shippingAddress = {},
+  shippingMethod = SHIPPING_METHOD.STANDARD
+) {
   const round2 = (n) => Math.round(n * 100) / 100;
 
   const itemsPrice = round2(
-    items.reduce((sum, { product, quantity }) => sum + product.price * quantity, 0)
+    items.reduce((sum, item) => {
+      const unitPrice = item.price !== undefined ? item.price : item.product.price;
+      return sum + unitPrice * item.quantity;
+    }, 0)
   );
 
-  const shippingPrice = itemsPrice >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_COST;
+  const shippingPrice = calculateShippingCost(itemsPrice, shippingAddress, shippingMethod);
 
   const taxPrice = round2(itemsPrice * TAX_RATE);
 
@@ -193,10 +266,51 @@ function calculateOrderTotals(items, couponDoc = null) {
     : 0;
 
   const totalPrice = round2(
-    itemsPrice + shippingPrice + taxPrice - discountAmount
+    Math.max(0, itemsPrice + shippingPrice + taxPrice - discountAmount)
   );
 
   return { itemsPrice, shippingPrice, taxPrice, discountAmount, totalPrice };
+}
+
+/**
+ * Async variant of calculateOrderTotals that resolves regional TaxRules
+ * from the database based on shippingAddress (falling back to TAX_RATE).
+ */
+async function calculateOrderTotalsWithTax(
+  items,
+  couponDoc = null,
+  shippingAddress = {},
+  shippingMethod = SHIPPING_METHOD.STANDARD
+) {
+  const round2 = (n) => Math.round(n * 100) / 100;
+
+  const itemsPrice = round2(
+    items.reduce((sum, item) => {
+      const unitPrice = item.price !== undefined ? item.price : item.product.price;
+      return sum + unitPrice * item.quantity;
+    }, 0)
+  );
+
+  const shippingPrice = calculateShippingCost(itemsPrice, shippingAddress, shippingMethod);
+  const taxInfo       = await taxService.calculateRegionalTax(itemsPrice, shippingAddress);
+  const taxPrice      = taxInfo.taxAmount;
+
+  const discountAmount = couponDoc
+    ? round2(couponDoc.calculateDiscount(itemsPrice))
+    : 0;
+
+  const totalPrice = round2(
+    Math.max(0, itemsPrice + shippingPrice + taxPrice - discountAmount)
+  );
+
+  return {
+    itemsPrice,
+    shippingPrice,
+    taxPrice,
+    discountAmount,
+    totalPrice,
+    taxDetails: { ruleName: taxInfo.ruleName, rate: taxInfo.rate },
+  };
 }
 
 // ── decrementStock ────────────────────────────────────────────────────────────
@@ -310,7 +424,11 @@ async function restoreStock(orderItems) {
 module.exports = {
   validateStock,
   buildOrderItems,
+  resolveTieredUnitPrice,
   calculateOrderTotals,
+  calculateOrderTotalsWithTax,
+  calculateShippingCost,
+  estimateShippingDays,
   decrementStock,
   restoreStock,
 };

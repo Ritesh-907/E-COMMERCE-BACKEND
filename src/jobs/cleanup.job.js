@@ -22,7 +22,8 @@ const logger       = require('../utils/logger');
 const { ORDER_STATUS } = require('../utils/enums');
 
 // Lazy import to avoid circular deps at startup
-const getOrderService = () => require('../services/order.service');
+const getOrderService       = () => require('../services/order.service');
+const getReservationService = () => require('../services/reservation.service');
 
 // ── deleteExpiredTokens ───────────────────────────────────────────────────────
 // Removes all RefreshToken documents whose expiresAt has passed.
@@ -201,11 +202,21 @@ function initCleanupJobs() {
     timezone: 'UTC',
   });
 
+  // Every 5 minutes — release expired checkout stock reservations
+  cron.schedule(
+    '*/5 * * * *',
+    withLock('cleanup:expired-reservations', () =>
+      getReservationService().releaseExpiredReservations()
+    ),
+    { timezone: 'UTC' }
+  );
+
   logger.info('Cleanup jobs initialized', {
     jobs: [
-      'deleteExpiredTokens     (daily @ midnight UTC)',
-      'deleteOldNotifications  (weekly Sunday @ 02:00 UTC)',
-      'cancelAbandonedOrders   (every 6 hours)',
+      'deleteExpiredTokens        (daily @ midnight UTC)',
+      'deleteOldNotifications     (weekly Sunday @ 02:00 UTC)',
+      'cancelAbandonedOrders      (every 6 hours)',
+      'releaseExpiredReservations (every 5 minutes)',
     ],
   });
 }
@@ -218,4 +229,5 @@ module.exports = {
   deleteExpiredTokens,
   deleteOldNotifications,
   cancelAbandonedOrders,
+  releaseExpiredReservations: () => getReservationService().releaseExpiredReservations(),
 };

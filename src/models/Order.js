@@ -8,7 +8,7 @@
  */
 
 const mongoose = require('mongoose');
-const { ORDER_STATUS, PAYMENT_STATUS, PAYMENT_METHOD } = require('../utils/enums');
+const { ORDER_STATUS, PAYMENT_STATUS, PAYMENT_METHOD, SHIPPING_METHOD } = require('../utils/enums');
 const { generateOrderNumber }                          = require('../utils/helpers');
 
 // ── OrderItemSchema ───────────────────────────────────────────────────────────
@@ -18,6 +18,12 @@ const OrderItemSchema = new mongoose.Schema(
     product: {
       type: mongoose.Schema.Types.ObjectId,
       ref:  'Product',
+    },
+
+    seller: {
+      type:    mongoose.Schema.Types.ObjectId,
+      ref:     'User',
+      default: null,
     },
 
     // Snapshots — never look these up from Product at display time
@@ -124,13 +130,48 @@ const OrderSchema = new mongoose.Schema(
       discount: { type: Number, default: 0 },
     },
 
+    giftCard: {
+      code:   { type: String },
+      amount: { type: Number, default: 0 },
+    },
+
+    taxDetails: {
+      ruleName: { type: String, default: 'Default Tax' },
+      rate:     { type: Number, default: 0.1 },
+    },
+
     isPaid:       { type: Boolean, default: false },
     paidAt:       { type: Date },
 
     isDelivered:  { type: Boolean, default: false },
     deliveredAt:  { type: Date },
 
+    shippingMethod: {
+      type:    String,
+      enum:    Object.values(SHIPPING_METHOD),
+      default: SHIPPING_METHOD.STANDARD,
+    },
+
     trackingNumber: { type: String },
+
+    trackingEvents: {
+      type: [
+        {
+          status:      { type: String, required: true, trim: true },
+          location:    { type: String, trim: true, default: '' },
+          description: { type: String, trim: true, default: '' },
+          timestamp:   { type: Date, default: Date.now },
+        },
+      ],
+      default: [],
+    },
+
+    reservation: {
+      type:    mongoose.Schema.Types.ObjectId,
+      ref:     'StockReservation',
+      default: null,
+    },
+
     notes:          { type: String, maxlength: 500 },
     cancelReason:   { type: String, maxlength: 500 },
   },

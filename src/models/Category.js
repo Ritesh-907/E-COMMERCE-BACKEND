@@ -42,6 +42,18 @@ const CategorySchema = new mongoose.Schema(
 
     // Manual sort order for nav menu positioning (lower = first)
     order: { type: Number, default: 0 },
+
+    // Multi-language i18n translations keyed by locale
+    translations: {
+      type: Map,
+      of: new mongoose.Schema(
+        {
+          name: { type: String, trim: true },
+        },
+        { _id: false }
+      ),
+      default: {},
+    },
   },
   {
     timestamps: true,

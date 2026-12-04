@@ -16,13 +16,108 @@
 const { EventEmitter } = require('events');
 
 const logger = require('../utils/logger');
-const { NOTIFICATION_TYPE } = require('../utils/enums');
+const { NOTIFICATION_TYPE, PRODUCT_ALERT_TYPE } = require('../utils/enums');
 
 // ── Lazy imports ──────────────────────────────────────────────────────────────
 
 const getNotificationService = () => require('../services/notification.service');
 const getCacheService        = () => require('../services/cache.service');
 const getAddEmailJob         = () => require('../jobs/email.job').addEmailJob;
+
+/**
+ * Collect unique users from Wishlists and active ProductAlerts, send in-app
+ * notifications and optional emails, and return triggered alert IDs.
+ */
+async function dispatchProductSubscribers({
+  product,
+  alertType,
+  variantIds = [],
+  newPrice = null,
+  notificationPayload,
+  emailType,
+  emailDataBuilder,
+  emailPrefKey,
+}) {
+  const Wishlist     = require('../models/Wishlist');
+  const ProductAlert = require('../models/ProductAlert');
+
+  const alertQuery = {
+    product:   product._id,
+    alertType,
+    isActive:  true,
+  };
+
+  if (alertType === PRODUCT_ALERT_TYPE.BACK_IN_STOCK) {
+    const variantFilter = [{ variantId: null }];
+    if (variantIds.length > 0) {
+      variantFilter.push({ variantId: { $in: variantIds } });
+    }
+    alertQuery.$or = variantFilter;
+  }
+
+  const [wishlists, alerts] = await Promise.all([
+    Wishlist.find({ products: product._id })
+      .populate('user', '_id name email notificationPreferences')
+      .lean(),
+    ProductAlert.find(alertQuery)
+      .populate('user', '_id name email notificationPreferences')
+      .lean(),
+  ]);
+
+  // Filter price-drop alerts by targetPrice when specified
+  const matchingAlerts = alerts.filter((alert) => {
+    if (
+      alertType === PRODUCT_ALERT_TYPE.PRICE_DROP &&
+      alert.targetPrice !== null &&
+      alert.targetPrice !== undefined &&
+      newPrice !== null
+    ) {
+      return newPrice <= alert.targetPrice;
+    }
+    return true;
+  });
+
+  // Deduplicate recipients by userId so a user doesn't get notified twice
+  const recipientMap = new Map();
+  for (const w of wishlists) {
+    if (w.user?._id) recipientMap.set(w.user._id.toString(), w.user);
+  }
+  for (const a of matchingAlerts) {
+    if (a.user?._id) recipientMap.set(a.user._id.toString(), a.user);
+  }
+
+  const recipients = Array.from(recipientMap.values());
+  if (recipients.length === 0) return { recipientCount: 0, triggeredAlertIds: [] };
+
+  const notificationService = getNotificationService();
+  const addEmailJob         = getAddEmailJob();
+
+  await Promise.all(
+    recipients.map(async (user) => {
+      await notificationService.createNotification({
+        userId: user._id,
+        ...notificationPayload,
+      });
+
+      const prefs = user.notificationPreferences || {};
+      if (user.email && prefs.email !== false && prefs[emailPrefKey] !== false) {
+        await addEmailJob(emailType, user.email, emailDataBuilder(user));
+      }
+    })
+  );
+
+  const triggeredAlertIds = matchingAlerts.map((a) => a._id);
+  if (triggeredAlertIds.length > 0) {
+    const updateDoc =
+      alertType === PRODUCT_ALERT_TYPE.BACK_IN_STOCK
+        ? { $set: { isActive: false, lastTriggeredAt: new Date() } }
+        : { $set: { lastTriggeredAt: new Date() } };
+
+    await ProductAlert.updateMany({ _id: { $in: triggeredAlertIds } }, updateDoc);
+  }
+
+  return { recipientCount: recipients.length, triggeredAlertIds };
+}
 
 // ── Emitter instance ──────────────────────────────────────────────────────────
 
@@ -121,36 +216,33 @@ productEmitter.on('product.outOfStock', async ({ product }) => {
 // ── product.backInStock ───────────────────────────────────────────────────────
 // Fired by: product.controller.js → updateProduct (when stock goes from 0 to > 0)
 
-productEmitter.on('product.backInStock', async ({ product }) => {
-  // 1. Notify all users who wishlisted this product
+productEmitter.on('product.backInStock', async ({ product, variantIds = [] }) => {
+  // 1. Notify wishlist & ProductAlert subscribers
   try {
-    const Wishlist = require('../models/Wishlist');
+    const { recipientCount } = await dispatchProductSubscribers({
+      product,
+      alertType:  PRODUCT_ALERT_TYPE.BACK_IN_STOCK,
+      variantIds,
+      notificationPayload: {
+        type:     NOTIFICATION_TYPE.STOCK,
+        title:    'Back in Stock!',
+        message:  `"${product.name}" you saved is back in stock. Grab it before it's gone!`,
+        link:     `/products/${product.slug}`,
+        metadata: { productId: product._id, variantIds },
+      },
+      emailType:        'backInStock',
+      emailDataBuilder: (user) => ({ user, product }),
+      emailPrefKey:     'stockAlerts',
+    });
 
-    const wishlists = await Wishlist.find({ products: product._id })
-      .populate('user', '_id name')
-      .lean();
-
-    if (wishlists.length > 0) {
-      await Promise.all(
-        wishlists.map(({ user }) =>
-          getNotificationService().createNotification({
-            userId:   user._id,
-            type:     NOTIFICATION_TYPE.STOCK,
-            title:    '🎉 Back in Stock!',
-            message:  `"${product.name}" you saved is back in stock. Grab it before it's gone!`,
-            link:     `/products/${product.slug}`,
-            metadata: { productId: product._id },
-          })
-        )
-      );
-
-      logger.info('product.backInStock: notified wishlist users', {
+    if (recipientCount > 0) {
+      logger.info('product.backInStock: notified subscribers', {
         productId: product._id,
-        count:     wishlists.length,
+        count:     recipientCount,
       });
     }
   } catch (err) {
-    logger.error('product.backInStock: wishlist notification failed', {
+    logger.error('product.backInStock: subscriber notification failed', {
       productId: product._id,
       error:     err.message,
     });
@@ -172,40 +264,37 @@ productEmitter.on('product.backInStock', async ({ product }) => {
 // Payload: { product, oldPrice }
 
 productEmitter.on('product.priceDropped', async ({ product, oldPrice }) => {
-  const discount     = oldPrice - product.price;
-  const discountPct  = Math.round((discount / oldPrice) * 100);
+  const discount    = oldPrice - product.price;
+  const discountPct = Math.round((discount / oldPrice) * 100);
 
-  // 1. Notify all users who wishlisted this product
+  // 1. Notify wishlist & ProductAlert subscribers
   try {
-    const Wishlist = require('../models/Wishlist');
+    const { recipientCount } = await dispatchProductSubscribers({
+      product,
+      alertType: PRODUCT_ALERT_TYPE.PRICE_DROP,
+      newPrice:  product.price,
+      notificationPayload: {
+        type:     NOTIFICATION_TYPE.PROMO,
+        title:    `Price Drop: ${discountPct}% off!`,
+        message:  `"${product.name}" you saved dropped from $${oldPrice.toFixed(2)} to $${product.price.toFixed(2)}.`,
+        link:     `/products/${product.slug}`,
+        metadata: { productId: product._id, oldPrice, newPrice: product.price },
+      },
+      emailType:        'priceDrop',
+      emailDataBuilder: (user) => ({ user, product, oldPrice }),
+      emailPrefKey:     'promotions',
+    });
 
-    const wishlists = await Wishlist.find({ products: product._id })
-      .populate('user', '_id name')
-      .lean();
-
-    if (wishlists.length > 0) {
-      await Promise.all(
-        wishlists.map(({ user }) =>
-          getNotificationService().createNotification({
-            userId:   user._id,
-            type:     NOTIFICATION_TYPE.PROMO,
-            title:    `Price Drop: ${discountPct}% off!`,
-            message:  `"${product.name}" you saved dropped from $${oldPrice.toFixed(2)} to $${product.price.toFixed(2)}.`,
-            link:     `/products/${product.slug}`,
-            metadata: { productId: product._id, oldPrice, newPrice: product.price },
-          })
-        )
-      );
-
-      logger.info('product.priceDropped: notified wishlist users', {
-        productId:   product._id,
+    if (recipientCount > 0) {
+      logger.info('product.priceDropped: notified subscribers', {
+        productId: product._id,
         oldPrice,
-        newPrice:    product.price,
-        userCount:   wishlists.length,
+        newPrice:  product.price,
+        userCount: recipientCount,
       });
     }
   } catch (err) {
-    logger.error('product.priceDropped: wishlist notification failed', {
+    logger.error('product.priceDropped: subscriber notification failed', {
       productId: product._id,
       error:     err.message,
     });

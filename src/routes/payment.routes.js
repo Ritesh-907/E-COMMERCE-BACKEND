@@ -16,7 +16,8 @@ const paymentController = require('../controllers/payment.controller');
 const { protect }       = require('../middleware/auth.middleware');
 const { authorize }     = require('../middleware/authorize.middleware');
 const { auditLog }      = require('../middleware/audit.middleware');
-const { validate }      = require('../middleware/validate.middleware');
+const { validate }       = require('../middleware/validate.middleware');
+const { idempotency }    = require('../middleware/idempotency.middleware');
 const { paymentLimiter } = require('../config/rateLimit');
 const Joi               = require('joi');
 
@@ -48,6 +49,7 @@ router.post(
   '/create-intent',
   paymentLimiter,
   protect,
+  idempotency(),
   validate(createIntentSchema),
   paymentController.createPaymentIntent
 );

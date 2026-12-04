@@ -69,6 +69,22 @@ const CartSchema = new mongoose.Schema(
       ref:     'Coupon',
       default: null,
     },
+
+    // Abandoned cart recovery tracking
+    lastActivityAt: {
+      type:    Date,
+      default: Date.now,
+    },
+
+    recoveryReminderSentAt: {
+      type:    Date,
+      default: null,
+    },
+
+    recoveryCount: {
+      type:    Number,
+      default: 0,
+    },
   },
   {
     timestamps: true,
@@ -84,6 +100,15 @@ CartSchema.index(
   { updatedAt: 1 },
   { expireAfterSeconds: 30 * 24 * 60 * 60 } // 30 days
 );
+CartSchema.index({ lastActivityAt: 1, recoveryReminderSentAt: 1 });
+
+CartSchema.pre('save', function (next) {
+  if (this.isModified('items') && this.items.length > 0) {
+    this.lastActivityAt = new Date();
+    this.recoveryReminderSentAt = null;
+  }
+  next();
+});
 
 // ── Virtuals ──────────────────────────────────────────────────────────────────
 

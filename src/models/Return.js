@@ -105,6 +105,12 @@ const ReturnSchema = new mongoose.Schema(
       default: null,
     },
 
+    refundDestination: {
+      type:    String,
+      enum:    ['original_payment', 'wallet'],
+      default: 'original_payment',
+    },
+
     refundedAt: {
       type:    Date,
       default: null,

@@ -8,8 +8,9 @@
 const mongoose      = require('mongoose');
 const Category      = require('../models/Category');
 const Product       = require('../models/Product');
-const uploadService  = require('../services/upload.service');
-const cacheService   = require('../services/cache.service');
+const uploadService   = require('../services/upload.service');
+const cacheService    = require('../services/cache.service');
+const currencyService = require('../services/currency.service');
 const asyncHandler   = require('../utils/asyncHandler');
 const AppError       = require('../utils/AppError');
 const { successResponse, createdResponse } = require('../utils/response');
@@ -32,12 +33,15 @@ exports.getAllCategories = asyncHandler(async (req, res) => {
         .lean()
   );
 
+  const locale = req.locale || 'en';
+  const localized = categories.map((c) => currencyService.localizeDocument(c, locale));
+
   if (format === 'tree') {
-    const tree = buildTree(categories);
+    const tree = buildTree(localized);
     return successResponse(res, { categories: tree });
   }
 
-  successResponse(res, { categories });
+  successResponse(res, { categories: localized });
 });
 
 // ── getCategoryById ────────────────────────────────────────────────────────────

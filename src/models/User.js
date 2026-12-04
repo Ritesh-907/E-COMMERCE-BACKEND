@@ -123,6 +123,19 @@ const UserSchema = new mongoose.Schema(
      * confirms their first TOTP code. Cleared after confirmation.
      */
     mfaTempSecret: { type: String, select: false },
+
+    // ── Notification Preferences ─────────────────────────────────────────────
+    notificationPreferences: {
+      inApp:        { type: Boolean, default: true },
+      email:        { type: Boolean, default: true },
+      orderUpdates: { type: Boolean, default: true },
+      promotions:   { type: Boolean, default: true },
+      stockAlerts:  { type: Boolean, default: true },
+    },
+
+    // ── GDPR Erasure / Anonymization ─────────────────────────────────────────
+    isAnonymized: { type: Boolean, default: false },
+    anonymizedAt: { type: Date,    default: null },
   },
   {
     timestamps: true,

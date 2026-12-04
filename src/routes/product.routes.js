@@ -12,7 +12,7 @@
 const express = require('express');
 
 const productController    = require('../controllers/product.controller');
-const { protect }          = require('../middleware/auth.middleware');
+const { protect, optionalAuth } = require('../middleware/auth.middleware');
 const { authorize }        = require('../middleware/authorize.middleware');
 const { checkOwnership }   = require('../middleware/ownership.middleware');
 const { uploadMultiple }   = require('../middleware/upload.middleware');
@@ -25,30 +25,39 @@ const {
 } = require('../validators/product.validator');
 const Product = require('../models/Product');
 
-// Nested review router — mergeParams exposes :productId from this router
-const reviewRouter = require('./review.routes');
+// Nested review & Q&A routers — mergeParams exposes :productId from this router
+const reviewRouter   = require('./review.routes');
+const questionRouter = require('./question.routes');
 
 const router = express.Router();
 
-// ── Mount nested review router ────────────────────────────────────────────────
+// ── Mount nested routers ──────────────────────────────────────────────────────
 // GET  /api/v1/products/:productId/reviews
 // POST /api/v1/products/:productId/reviews
-// etc.
-router.use('/:productId/reviews', reviewRouter);
+// GET  /api/v1/products/:productId/questions
+// POST /api/v1/products/:productId/questions
+router.use('/:productId/reviews',   reviewRouter);
+router.use('/:productId/questions', questionRouter);
 
 // ── Public routes ─────────────────────────────────────────────────────────────
 
-// GET /api/v1/products/featured  — MUST be before /:id
+// Static discovery paths MUST precede /:id
 router.get('/featured', searchLimiter, cache(3600), productController.getFeaturedProducts);
+router.get('/search/facets', searchLimiter, productController.searchWithFacets);
+router.get('/search/autocomplete', searchLimiter, productController.autocomplete);
+router.get('/recommendations/recently-viewed', protect, productController.getRecentlyViewedProducts);
 
 // GET /api/v1/products
 router.get('/', searchLimiter, cache(300), productController.getAllProducts);
 
 // GET /api/v1/products/:id
-router.get('/:id', productController.getProductById);
+router.get('/:id', optionalAuth, productController.getProductById);
 
 // GET /api/v1/products/:id/related
 router.get('/:id/related', productController.getRelatedProducts);
+
+// GET /api/v1/products/:id/frequently-bought-together
+router.get('/:id/frequently-bought-together', productController.getFrequentlyBoughtTogether);
 
 // ── Protected routes ──────────────────────────────────────────────────────────
 

@@ -98,9 +98,13 @@ const loginSchema = Joi.object({
     .messages({ 'any.required': 'Password is required.' }),
 });
 
-// ── forgotPasswordSchema ──────────────────────────────────────────────────────
+// ── forgotPasswordSchema / resendVerificationSchema ──────────────────────────
 
 const forgotPasswordSchema = Joi.object({
+  email: emailField,
+});
+
+const resendVerificationSchema = Joi.object({
   email: emailField,
 });
 
@@ -147,6 +151,7 @@ module.exports = {
   registerSchema,
   loginSchema,
   forgotPasswordSchema,
+  resendVerificationSchema,
   resetPasswordSchema,
   updatePasswordSchema,
 };

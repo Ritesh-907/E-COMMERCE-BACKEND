@@ -161,3 +161,25 @@ exports.getUserGrowth = asyncHandler(async (req, res) => {
 
   successResponse(res, { data });
 });
+
+// ── getConversionFunnel ───────────────────────────────────────────────────────
+
+exports.getConversionFunnel = asyncHandler(async (req, res) => {
+  const funnel = await cacheService.remember(
+    "analytics:funnel",
+    CACHE_TTL.ANALYTICS,
+    () => analyticsService.getConversionFunnel(),
+  );
+  successResponse(res, { funnel });
+});
+
+// ── getCohortRetention ────────────────────────────────────────────────────────
+
+exports.getCohortRetention = asyncHandler(async (req, res) => {
+  const cohorts = await cacheService.remember(
+    "analytics:cohorts",
+    CACHE_TTL.ANALYTICS,
+    () => analyticsService.getCohortRetention(),
+  );
+  successResponse(res, { cohorts });
+});

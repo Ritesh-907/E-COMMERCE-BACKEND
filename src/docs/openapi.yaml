@@ -69,6 +69,38 @@ tags:
     description: Save products and move to cart
   - name: Analytics
     description: Admin dashboard — revenue, users, top products
+  - name: Notifications
+    description: In-app notifications and user notification preferences
+  - name: Wallet
+    description: Store credit wallet, top-ups, and transaction ledger
+  - name: Alerts
+    description: Back-in-stock and price-drop product alert subscriptions
+  - name: Sellers
+    description: Multi-vendor onboarding, storefronts, sub-orders, payouts, and analytics
+  - name: Discovery
+    description: Faceted search, autocomplete, Q&A, recently viewed, and co-purchase recommendations
+  - name: FeatureFlags
+    description: Dynamic runtime feature flag controls
+  - name: Subscriptions
+    description: Recurring auto-reorder product subscriptions
+  - name: Bulk
+    description: Bulk CSV/JSON product import and catalog/order export
+  - name: GiftCards
+    description: Purchasable and redeemable gift cards
+  - name: Loyalty
+    description: Customer loyalty points, tiers, and store credit redemption
+  - name: FlashSales
+    description: Time-windowed flash sales with quota and per-user limits
+  - name: Bundles
+    description: Curated product bundles and combo deals
+  - name: Currencies
+    description: Multi-currency exchange rates and conversions
+  - name: TaxRules
+    description: Regional country/state VAT and sales tax rules
+  - name: Tickets
+    description: Customer support tickets and order dispute resolution
+  - name: Privacy
+    description: GDPR portable data export and anonymized account erasure
 
 # =============================================================================
 # Reusable Components
@@ -894,6 +926,35 @@ paths:
         "400":
           description: Items out of stock or invalid coupon
 
+  /orders/shipping-quote:
+    post:
+      tags: [Orders]
+      summary: 🔒 Preview shipping rate, tax, and estimated delivery window
+      responses:
+        "200":
+          description: Shipping quote calculated
+
+  /orders/reserve-stock:
+    post:
+      tags: [Orders]
+      summary: 🔒 Reserve product/variant stock for checkout (15 min TTL)
+      responses:
+        "201":
+          description: Stock reservation created
+
+  /orders/reserve-stock/{reservationId}:
+    delete:
+      tags: [Orders]
+      summary: 🔒 Release an active stock reservation
+      parameters:
+        - in: path
+          name: reservationId
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Stock reservation released
+
   /orders/my-orders:
     get:
       tags: [Orders]
@@ -904,6 +965,29 @@ paths:
       responses:
         "200":
           description: Paginated order list
+
+  /orders/{id}/invoice:
+    get:
+      tags: [Orders]
+      summary: 🔒 Download order invoice (PDF, HTML, or JSON)
+      parameters:
+        - { $ref: "#/components/parameters/idParam" }
+        - in: query
+          name: format
+          schema: { type: string, enum: [pdf, html, json], default: pdf }
+      responses:
+        "200":
+          description: Invoice generated
+
+  /orders/admin/{id}/tracking-events:
+    post:
+      tags: [Orders]
+      summary: 🔒 Admin — append shipment tracking event
+      parameters:
+        - { $ref: "#/components/parameters/idParam" }
+      responses:
+        "200":
+          description: Tracking event recorded
 
   /orders/{id}:
     get:
@@ -1428,3 +1512,624 @@ paths:
       responses:
         "200":
           description: User growth stats
+
+  # ── Notifications ─────────────────────────────────────────────────────────────
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: 🔒 List user notifications (paginated)
+      parameters:
+        - $ref: "#/components/parameters/pageParam"
+        - $ref: "#/components/parameters/limitParam"
+        - in: query
+          name: unreadOnly
+          schema: { type: boolean }
+        - in: query
+          name: type
+          schema: { type: string, enum: [order, promo, system, review, stock] }
+      responses:
+        "200":
+          description: Paginated notifications with unreadCount
+    delete:
+      tags: [Notifications]
+      summary: 🔒 Clear all read notifications
+      responses:
+        "200":
+          description: Read notifications cleared
+
+  /notifications/unread-count:
+    get:
+      tags: [Notifications]
+      summary: 🔒 Get unread notification count
+      responses:
+        "200":
+          description: Unread count returned
+
+  /notifications/read-all:
+    patch:
+      tags: [Notifications]
+      summary: 🔒 Mark all notifications as read
+      responses:
+        "200":
+          description: All notifications marked as read
+
+  /notifications/{id}/read:
+    patch:
+      tags: [Notifications]
+      summary: 🔒 Mark a notification as read
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+      responses:
+        "200":
+          description: Notification marked as read
+
+  /notifications/{id}:
+    delete:
+      tags: [Notifications]
+      summary: 🔒 Delete a notification
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+      responses:
+        "200":
+          description: Notification deleted
+
+  /notifications/preferences:
+    get:
+      tags: [Notifications]
+      summary: 🔒 Get notification preferences
+      responses:
+        "200":
+          description: Current notification preferences
+    patch:
+      tags: [Notifications]
+      summary: 🔒 Update notification preferences
+      responses:
+        "200":
+          description: Preferences updated
+
+  # ── Wallet ────────────────────────────────────────────────────────────────────
+  /wallet:
+    get:
+      tags: [Wallet]
+      summary: 🔒 Get current user's wallet
+      responses:
+        "200":
+          description: Wallet details and balance
+
+  /wallet/transactions:
+    get:
+      tags: [Wallet]
+      summary: 🔒 List wallet transaction ledger
+      parameters:
+        - $ref: "#/components/parameters/pageParam"
+        - $ref: "#/components/parameters/limitParam"
+        - in: query
+          name: type
+          schema: { type: string, enum: [credit, debit] }
+        - in: query
+          name: source
+          schema: { type: string, enum: [topup, order_payment, order_refund, return_refund, admin_adjustment] }
+      responses:
+        "200":
+          description: Paginated wallet transactions
+
+  /wallet/topup:
+    post:
+      tags: [Wallet]
+      summary: 🔒 Create Stripe PaymentIntent for wallet top-up
+      responses:
+        "200":
+          description: PaymentIntent clientSecret created
+
+  /wallet/admin/{userId}:
+    get:
+      tags: [Wallet]
+      summary: 🔒 Admin — inspect user wallet and recent transactions
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: User wallet and transactions
+
+  /wallet/admin/{userId}/adjust:
+    post:
+      tags: [Wallet]
+      summary: 🔒 Admin — credit or debit user wallet
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Wallet adjusted
+
+  /wallet/admin/{userId}/freeze:
+    patch:
+      tags: [Wallet]
+      summary: 🔒 Admin — freeze or unfreeze user wallet
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Wallet freeze state updated
+
+  # ── Product Alerts ────────────────────────────────────────────────────────────
+  /alerts:
+    get:
+      tags: [Alerts]
+      summary: 🔒 List active back-in-stock and price-drop alerts
+      responses:
+        "200":
+          description: Paginated product alerts
+    post:
+      tags: [Alerts]
+      summary: 🔒 Subscribe to a back-in-stock or price-drop alert
+      responses:
+        "201":
+          description: Alert subscription saved
+
+  /alerts/{id}:
+    delete:
+      tags: [Alerts]
+      summary: 🔒 Unsubscribe from a product alert
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+      responses:
+        "200":
+          description: Alert removed
+
+  # ── Multi-Vendor Sellers ──────────────────────────────────────────────────────
+  /sellers:
+    get:
+      tags: [Sellers]
+      summary: List approved seller storefronts
+      security: []
+      responses:
+        "200":
+          description: Paginated storefronts
+
+  /sellers/{idOrSlug}:
+    get:
+      tags: [Sellers]
+      summary: Get public storefront profile and products
+      security: []
+      parameters:
+        - in: path
+          name: idOrSlug
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Storefront details and products
+
+  /sellers/apply:
+    post:
+      tags: [Sellers]
+      summary: 🔒 Apply to become a marketplace seller
+      responses:
+        "201":
+          description: Application submitted
+
+  /sellers/me/profile:
+    get:
+      tags: [Sellers]
+      summary: 🔒 Get my seller profile
+      responses:
+        "200":
+          description: Seller profile
+    patch:
+      tags: [Sellers]
+      summary: 🔒 Update my seller profile
+      responses:
+        "200":
+          description: Seller profile updated
+
+  /sellers/me/orders:
+    get:
+      tags: [Sellers]
+      summary: 🔒 Seller — list my fulfillment sub-orders
+      responses:
+        "200":
+          description: Paginated sub-orders
+
+  /sellers/me/orders/{subOrderId}/status:
+    patch:
+      tags: [Sellers]
+      summary: 🔒 Seller — update sub-order fulfillment status and tracking
+      parameters:
+        - in: path
+          name: subOrderId
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Sub-order updated
+
+  /sellers/me/payouts:
+    get:
+      tags: [Sellers]
+      summary: 🔒 Seller — list payout history and balance
+      responses:
+        "200":
+          description: Payout ledger
+    post:
+      tags: [Sellers]
+      summary: 🔒 Seller — request a payout
+      responses:
+        "201":
+          description: Payout requested
+
+  /sellers/me/analytics:
+    get:
+      tags: [Sellers]
+      summary: 🔒 Seller — dashboard analytics
+      responses:
+        "200":
+          description: Seller revenue, commission, top products, and low-stock stats
+
+  /sellers/admin/{id}/verify:
+    patch:
+      tags: [Sellers]
+      summary: 🔒 Admin — approve, reject, or suspend a seller
+      parameters:
+        - $ref: "#/components/parameters/idParam"
+      responses:
+        "200":
+          description: Seller verification updated
+
+  /sellers/admin/payouts/{payoutId}:
+    patch:
+      tags: [Sellers]
+      summary: 🔒 Admin — approve or reject a seller payout request
+      parameters:
+        - in: path
+          name: payoutId
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Payout processed
+
+  # ── Discovery & Q&A ───────────────────────────────────────────────────────────
+  /products/search/facets:
+    get:
+      tags: [Discovery]
+      summary: Faceted product search with category, brand, price, rating, and stock aggregations
+      security: []
+      responses:
+        "200":
+          description: Paginated search results with facet counts
+
+  /products/search/autocomplete:
+    get:
+      tags: [Discovery]
+      summary: Search-as-you-type product autocomplete suggestions
+      security: []
+      responses:
+        "200":
+          description: Matching product suggestions
+
+  /products/recommendations/recently-viewed:
+    get:
+      tags: [Discovery]
+      summary: 🔒 Get authenticated user's recently viewed products
+      responses:
+        "200":
+          description: Recently viewed products
+
+  /products/{id}/frequently-bought-together:
+    get:
+      tags: [Discovery]
+      summary: Co-purchase product recommendations from historical orders
+      security: []
+      parameters:
+        - { $ref: "#/components/parameters/idParam" }
+      responses:
+        "200":
+          description: Recommended co-purchased products
+
+  /products/{productId}/questions:
+    get:
+      tags: [Discovery]
+      summary: List Q&A threads for a product
+      security: []
+      parameters:
+        - in: path
+          name: productId
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Paginated product questions and answers
+    post:
+      tags: [Discovery]
+      summary: 🔒 Ask a question on a product
+      parameters:
+        - in: path
+          name: productId
+          required: true
+          schema: { type: string }
+      responses:
+        "201":
+          description: Question posted
+
+  # ── Feature Flags ─────────────────────────────────────────────────────────────
+  /feature-flags:
+    get:
+      tags: [FeatureFlags]
+      summary: List evaluated feature flags
+      security: []
+      responses:
+        "200":
+          description: Feature flags list
+
+  /feature-flags/{key}:
+    put:
+      tags: [FeatureFlags]
+      summary: 🔒 Admin — create or update a feature flag
+      parameters:
+        - in: path
+          name: key
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Feature flag saved
+
+  # ── Subscriptions / Auto-Reorder ──────────────────────────────────────────────
+  /subscriptions:
+    get:
+      tags: [Subscriptions]
+      summary: 🔒 List my auto-reorder subscriptions
+      responses:
+        "200":
+          description: Subscriptions list
+    post:
+      tags: [Subscriptions]
+      summary: 🔒 Create an auto-reorder subscription
+      responses:
+        "201":
+          description: Subscription created
+
+  /subscriptions/{id}/run-now:
+    post:
+      tags: [Subscriptions]
+      summary: 🔒 Trigger an immediate subscription renewal order
+      parameters:
+        - { $ref: "#/components/parameters/idParam" }
+      responses:
+        "201":
+          description: Renewal order placed
+
+  # ── Bulk Import / Export ──────────────────────────────────────────────────────
+  /bulk/products/import:
+    post:
+      tags: [Bulk]
+      summary: 🔒 Admin/Seller — bulk import/upsert products via CSV or JSON
+      responses:
+        "200":
+          description: Import summary
+
+  /bulk/products/export:
+    get:
+      tags: [Bulk]
+      summary: 🔒 Admin/Seller — export catalog as CSV or JSON
+      responses:
+        "200":
+          description: Exported products
+
+  /bulk/orders/export:
+    get:
+      tags: [Bulk]
+      summary: 🔒 Admin/Seller — export orders or sub-orders as CSV or JSON
+      responses:
+        "200":
+          description: Exported orders
+
+  # ── Gift Cards ────────────────────────────────────────────────────────────────
+  /gift-cards/balance/{code}:
+    get:
+      tags: [GiftCards]
+      summary: 🔒 Check gift card balance
+      parameters:
+        - in: path
+          name: code
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Gift card balance
+
+  /gift-cards/purchase:
+    post:
+      tags: [GiftCards]
+      summary: 🔒 Purchase a gift card using wallet balance
+      responses:
+        "201":
+          description: Gift card issued
+
+  /gift-cards/redeem-to-wallet:
+    post:
+      tags: [GiftCards]
+      summary: 🔒 Redeem gift card balance into store wallet
+      responses:
+        "200":
+          description: Gift card redeemed
+
+  # ── Loyalty Rewards ───────────────────────────────────────────────────────────
+  /loyalty:
+    get:
+      tags: [Loyalty]
+      summary: 🔒 Get loyalty points balance and tier
+      responses:
+        "200":
+          description: Loyalty account details
+
+  /loyalty/redeem:
+    post:
+      tags: [Loyalty]
+      summary: 🔒 Redeem loyalty points for store credit
+      responses:
+        "200":
+          description: Points redeemed
+
+  # ── Flash Sales ───────────────────────────────────────────────────────────────
+  /flash-sales/active:
+    get:
+      tags: [FlashSales]
+      summary: List currently active flash sales
+      security: []
+      responses:
+        "200":
+          description: Active flash sales
+
+  /flash-sales:
+    post:
+      tags: [FlashSales]
+      summary: 🔒 Admin — create a scheduled flash sale
+      responses:
+        "201":
+          description: Flash sale created
+
+  # ── Product Bundles ───────────────────────────────────────────────────────────
+  /bundles:
+    get:
+      tags: [Bundles]
+      summary: List published product bundles
+      security: []
+      responses:
+        "200":
+          description: Paginated bundles
+    post:
+      tags: [Bundles]
+      summary: 🔒 Admin/Seller — create a product bundle
+      responses:
+        "201":
+          description: Bundle created
+
+  /bundles/{id}/add-to-cart:
+    post:
+      tags: [Bundles]
+      summary: 🔒 Add all items in a bundle to the user's cart
+      parameters:
+        - { $ref: "#/components/parameters/idParam" }
+      responses:
+        "200":
+          description: Bundle items added to cart
+
+  # ── Currencies & Regional Tax ─────────────────────────────────────────────────
+  /currencies:
+    get:
+      tags: [Currencies]
+      summary: List supported currencies and exchange rates
+      security: []
+      responses:
+        "200":
+          description: Currency list
+
+  /currencies/convert:
+    get:
+      tags: [Currencies]
+      summary: Convert an amount between currencies
+      security: []
+      responses:
+        "200":
+          description: Converted amount
+
+  /tax-rules/preview:
+    post:
+      tags: [TaxRules]
+      summary: Preview regional tax calculation for a shipping address
+      security: []
+      responses:
+        "200":
+          description: Tax breakdown
+
+  /tax-rules:
+    get:
+      tags: [TaxRules]
+      summary: 🔒 Admin — list regional tax rules
+      responses:
+        "200":
+          description: Tax rules list
+    post:
+      tags: [TaxRules]
+      summary: 🔒 Admin — create or update a regional tax rule
+      responses:
+        "201":
+          description: Tax rule saved
+
+  # ── Support Tickets & Disputes ────────────────────────────────────────────────
+  /tickets:
+    get:
+      tags: [Tickets]
+      summary: 🔒 List support tickets (customer own or admin all)
+      responses:
+        "200":
+          description: Paginated support tickets
+    post:
+      tags: [Tickets]
+      summary: 🔒 Open a new support ticket or order dispute
+      responses:
+        "201":
+          description: Ticket opened
+
+  /tickets/{id}/messages:
+    post:
+      tags: [Tickets]
+      summary: 🔒 Append a reply message to a ticket
+      parameters:
+        - { $ref: "#/components/parameters/idParam" }
+      responses:
+        "200":
+          description: Reply posted
+
+  /tickets/{id}/status:
+    patch:
+      tags: [Tickets]
+      summary: 🔒 Update ticket status, assignment, or resolution note
+      parameters:
+        - { $ref: "#/components/parameters/idParam" }
+      responses:
+        "200":
+          description: Ticket updated
+
+  # ── GDPR Privacy & Funnel Analytics ───────────────────────────────────────────
+  /users/me/export-data:
+    get:
+      tags: [Privacy]
+      summary: 🔒 Export all personal data (GDPR portability)
+      responses:
+        "200":
+          description: Portable user data export
+
+  /users/me/erase:
+    post:
+      tags: [Privacy]
+      summary: 🔒 Anonymize PII and erase account (GDPR right to erasure)
+      responses:
+        "200":
+          description: Account erased
+
+  /analytics/funnel:
+    get:
+      tags: [Analytics]
+      summary: 🔒 Admin — conversion funnel, AOV, repeat-buyer, and return rates
+      responses:
+        "200":
+          description: Conversion funnel metrics
+
+  /analytics/cohorts:
+    get:
+      tags: [Analytics]
+      summary: 🔒 Admin — monthly user acquisition and purchase cohorts
+      responses:
+        "200":
+          description: Cohort retention metrics

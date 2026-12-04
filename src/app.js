@@ -39,6 +39,7 @@ const metricsMiddleware               = require('./middleware/metrics.middleware
 const httpLogger                      = require('./middleware/logger.middleware');
 const { notFound }                    = require('./middleware/notFound.middleware');
 const { errorHandler }                = require('./middleware/error.middleware');
+const localeMiddleware                = require('./middleware/locale.middleware');
 
 // ── Controllers for top-level probes ──────────────────────────────────────────
 const healthController                = require('./controllers/health.controller');
@@ -86,6 +87,12 @@ app.use(cors(corsOptions));
 app.use(
   '/api/v1/payments/webhook',
   express.raw({ type: 'application/json' })
+);
+
+// Allow larger JSON payloads for bulk catalog imports before the 10kb global limit
+app.use(
+  '/api/v1/bulk',
+  express.json({ limit: '2mb' })
 );
 
 // ── 4. Body parsers ───────────────────────────────────────────────────────────
@@ -162,6 +169,7 @@ app.get('/health', healthController.getLiveness);
 app.get('/health/live', healthController.getLiveness);
 app.get('/health/ready', healthController.getReadiness);
 
+app.use(localeMiddleware);
 app.use('/api', generalLimiter);
 
 // ── 11. API routes ────────────────────────────────────────────────────────────

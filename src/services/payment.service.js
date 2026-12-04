@@ -63,7 +63,9 @@ async function createPaymentIntent(
       },
       {
         // Idempotency key: safe to retry without creating duplicate intents
-        idempotencyKey: `pi_order_${metadata.orderId || Date.now()}`,
+        idempotencyKey:
+          metadata.idempotencyKey ||
+          `pi_order_${metadata.orderId || Date.now()}`,
       },
     );
 
@@ -172,6 +174,56 @@ async function retrievePaymentIntent(paymentIntentId) {
   }
 }
 
+// ── createConnectTransfer ─────────────────────────────────────────────────────
+
+/**
+ * Transfer funds to a connected seller Stripe account (Stripe Connect).
+ *
+ * @param  {number} amountDollars
+ * @param  {string} destinationAccountId — acct_...
+ * @param  {object} [metadata={}]
+ * @returns {Promise<object>}
+ */
+async function createConnectTransfer(
+  amountDollars,
+  destinationAccountId,
+  metadata = {},
+) {
+  try {
+    const amountCents = Math.round(amountDollars * 100);
+    const transfer = await stripe.transfers.create(
+      {
+        amount: amountCents,
+        currency: "usd",
+        destination: destinationAccountId,
+        metadata,
+      },
+      {
+        idempotencyKey:
+          metadata.idempotencyKey ||
+          `tr_payout_${metadata.payoutId || Date.now()}`,
+      },
+    );
+
+    logger.info("Stripe Connect transfer created", {
+      transferId: transfer.id,
+      destinationAccountId,
+      amountCents,
+    });
+
+    return transfer;
+  } catch (err) {
+    logger.error("Stripe createConnectTransfer failed", {
+      destinationAccountId,
+      error: err.message,
+    });
+    throw new AppError(
+      err.raw?.message || "Seller payout transfer failed.",
+      502,
+    );
+  }
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 
 module.exports = {
@@ -179,4 +231,5 @@ module.exports = {
   refundPayment,
   constructWebhookEvent,
   retrievePaymentIntent,
+  createConnectTransfer,
 };

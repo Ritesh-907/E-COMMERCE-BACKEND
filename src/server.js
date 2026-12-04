@@ -47,10 +47,12 @@ const { connectRedis, redisClient }     = require('./config/redis');
 const { initSocket } = require('./sockets/index');
 
 // ── Background jobs ───────────────────────────────────────────────────────────
-const { initCleanupJobs }   = require('./jobs/cleanup.job');
-const { initInventoryJobs } = require('./jobs/inventory.job');
-const { initAnalyticsJobs } = require('./jobs/analytics.job');
-const { initEmailJob }      = require('./jobs/email.job');
+const { initCleanupJobs }       = require('./jobs/cleanup.job');
+const { initInventoryJobs }     = require('./jobs/inventory.job');
+const { initAnalyticsJobs }     = require('./jobs/analytics.job');
+const { initEmailJob }          = require('./jobs/email.job');
+const { initAbandonedCartJob }  = require('./jobs/abandonedCart.job');
+const { initSubscriptionJob }   = require('./jobs/subscription.job');
 const eventBus              = require('./events/eventBus');
 
 // ── Logger ────────────────────────────────────────────────────────────────────
@@ -112,6 +114,8 @@ async function bootstrap() {
     initCleanupJobs();    // Daily: expired tokens, old notifications, abandoned orders
     initInventoryJobs();  // Daily: low-stock alerts to admins
     initAnalyticsJobs();  // Hourly: pre-compute dashboard stats into Redis
+    initAbandonedCartJob(); // Every 30 min: abandoned cart recovery reminders
+    initSubscriptionJob();  // Hourly: recurring auto-reorder subscriptions
   }
 }
 

@@ -12,6 +12,9 @@
 const mongoose = require("mongoose");
 const Order = require("../models/Order");
 const paymentService = require("../services/payment.service");
+const walletService = require("../services/wallet.service");
+const marketplaceService = require("../services/marketplace.service");
+const { WALLET_TX_SOURCE } = require("../utils/enums");
 const asyncHandler = require("../utils/asyncHandler");
 const AppError = require("../utils/AppError");
 const { successResponse } = require("../utils/response");
@@ -54,7 +57,7 @@ exports.createPaymentIntent = asyncHandler(async (req, res) => {
   order.paymentResult = { id: paymentIntentId };
   await order.save({ validateBeforeSave: false });
 
-  successResponse(res, { clientSecret, orderId: order._id });
+  successResponse(res, { clientSecret, paymentIntentId, orderId: order._id });
 });
 
 // ── handleWebhook ─────────────────────────────────────────────────────────────
@@ -96,6 +99,26 @@ exports.handleWebhook = async (req, res) => {
 
       switch (event.type) {
         case "payment_intent.succeeded": {
+          // Handle wallet top-up PaymentIntents separately from order checkout
+          if (meta.purpose === "wallet_topup" && meta.userId) {
+            const topupAmount = (data.amount_received || data.amount || 0) / 100;
+            if (topupAmount > 0) {
+              await walletService.creditWallet({
+                userId: meta.userId,
+                amount: topupAmount,
+                source: WALLET_TX_SOURCE.TOPUP,
+                description: "Wallet top-up via Stripe",
+                referenceId: data.id,
+              });
+              logger.info("Wallet credited via Stripe webhook", {
+                userId: meta.userId,
+                amount: topupAmount,
+                paymentIntentId: data.id,
+              });
+            }
+            break;
+          }
+
           if (!orderId) break;
 
           const order = await Order.findByIdAndUpdate(
@@ -116,6 +139,7 @@ exports.handleWebhook = async (req, res) => {
           );
 
           if (order) {
+            await marketplaceService.syncSubOrdersOnOrderPaid(order._id);
             getOrderEmitter().emit("order.paid", { order });
             logger.info("Order marked as paid via webhook", { orderId });
           }
