@@ -9,6 +9,7 @@
 
 const { Queue, Worker } = require("bullmq");
 const logger = require("../utils/logger");
+const { publishToRelayForge } = require("../services/relayforge.service");
 
 function getRedisConnection() {
   const rawUrl = process.env.REDIS_URL || "redis://127.0.0.1:6379";
@@ -71,6 +72,9 @@ function startWebhookWorker() {
     "webhook-queue",
     async (job) => {
       const { subscriptionId, event, payload } = job.data;
+      if (subscriptionId === "relayforge") {
+        return await publishToRelayForge(event, payload, `ecom:job:${job.id}`);
+      }
       return await webhookService.deliverPayload({ subscriptionId, event, payload });
     },
     {
@@ -101,6 +105,9 @@ function startWebhookWorker() {
 
 async function addWebhookJob(subscriptionId, event, payload, opts = {}) {
   if (process.env.NODE_ENV === "test" || !webhookQueue) {
+    if (subscriptionId === "relayforge") {
+      return await publishToRelayForge(event, payload, opts.jobId);
+    }
     const webhookService = require("../services/webhook.service");
     return await webhookService.deliverPayload({ subscriptionId, event, payload });
   }

@@ -54,6 +54,7 @@ const { initEmailJob }          = require('./jobs/email.job');
 const { initAbandonedCartJob }  = require('./jobs/abandonedCart.job');
 const { initSubscriptionJob }   = require('./jobs/subscription.job');
 const eventBus              = require('./events/eventBus');
+const { registerRelayForgeListeners } = require('./events/relayforge.listener');
 
 // ── Logger ────────────────────────────────────────────────────────────────────
 // Import AFTER logs/ directory is guaranteed to exist.
@@ -109,6 +110,7 @@ async function bootstrap() {
   // Jobs rely on DB + Redis being ready, so they start last.
   // In test mode skip all cron jobs to keep the process clean.
   if (NODE_ENV !== 'test') {
+    registerRelayForgeListeners(); // Forward domain events to RelayForge when configured
     initEmailJob();       // BullMQ Email worker
     eventBus.initRedisPubSub(); // Cross-instance distributed event bus
     initCleanupJobs();    // Daily: expired tokens, old notifications, abandoned orders

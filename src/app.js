@@ -89,6 +89,11 @@ app.use(
   express.raw({ type: 'application/json' })
 );
 
+app.use(
+  '/api/v1/webhooks/relayforge',
+  express.raw({ type: 'application/json' })
+);
+
 // Allow larger JSON payloads for bulk catalog imports before the 10kb global limit
 app.use(
   '/api/v1/bulk',

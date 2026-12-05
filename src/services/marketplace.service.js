@@ -307,6 +307,19 @@ async function updateSubOrderStatus(
 
   await syncParentOrderFromSubOrders(subOrder.parentOrder._id);
 
+  if (subOrder.fulfillmentStatus === ORDER_STATUS.DELIVERED) {
+    try {
+      require('../events/eventBus').emit('suborder.delivered', {
+        subOrderId: subOrder._id,
+        parentOrderId: subOrder.parentOrder._id,
+        sellerId: subOrder.seller,
+        sellerNetAmount: subOrder.sellerNetAmount,
+      });
+    } catch {
+      // Event emission is non-blocking
+    }
+  }
+
   return subOrder;
 }
 
