@@ -24,6 +24,7 @@ const adminCreateGiftCardSchema = Joi.object({
   recipientEmail: Joi.string().trim().email().optional().allow(''),
   message:        Joi.string().trim().max(300).optional().allow(''),
   expiresAt:      Joi.date().greater('now').optional().allow(null),
+  fundingAccount: Joi.string().valid('main', 'promotions', 'payouts', 'refunds', 'tax_reserve').optional().default('main'),
 });
 
 const redeemGiftCardSchema = Joi.object({

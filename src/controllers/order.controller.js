@@ -331,7 +331,7 @@ exports.getOrderById = asyncHandler(async (req, res) => {
 
   // Non-admins can only view their own orders
   if (
-    req.user.role !== 'admin' &&
+    !['admin', 'super-admin'].includes(req.user.role) &&
     order.user._id.toString() !== req.user._id.toString()
   ) {
     throw new AppError('You do not have permission to view this order.', 403);
@@ -356,7 +356,7 @@ exports.cancelOrder = asyncHandler(async (req, res) => {
 
   // Ownership check
   if (
-    req.user.role !== 'admin' &&
+    !['admin', 'super-admin'].includes(req.user.role) &&
     order.user.toString() !== req.user._id.toString()
   ) {
     throw new AppError('You do not have permission to cancel this order.', 403);
@@ -399,6 +399,7 @@ exports.cancelOrder = asyncHandler(async (req, res) => {
   order.orderStatus  = ORDER_STATUS.CANCELLED;
   order.cancelReason = req.body.reason || 'Cancelled by customer';
   await order.save();
+  require('../services/cache.service').flush('analytics:*').catch(() => {});
 
   await marketplaceService.syncSubOrdersOnOrderCancelled(order._id, order.cancelReason);
 
@@ -417,14 +418,31 @@ exports.getAllOrders = asyncHandler(async (req, res) => {
     .sort()
     .paginate();
 
+  const filter = { ...features.query.getFilter() };
+  const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+  if (search) {
+    const regex = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    const User = require('../models/User');
+    const matchingUsers = await User.find({
+      $or: [{ name: regex }, { email: regex }],
+    })
+      .select('_id')
+      .lean();
+    const userIds = matchingUsers.map((u) => u._id);
+    filter.$or = [
+      { orderNumber: regex },
+      ...(userIds.length > 0 ? [{ user: { $in: userIds } }] : []),
+    ];
+  }
+
   const [orders, total, stats] = await Promise.all([
-    Order.find(features.query.getFilter())
+    Order.find(filter)
       .sort(req.query.sort ? req.query.sort.split(',').join(' ') : '-createdAt')
       .skip(skip)
       .limit(limit)
       .populate('user', 'name email')
       .lean(),
-    Order.countDocuments(features.query.getFilter()),
+    Order.countDocuments(filter),
     // Summary stats in the same round-trip
     Order.aggregate([
       {

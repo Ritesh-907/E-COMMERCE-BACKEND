@@ -38,14 +38,14 @@ router.use(protect);
 // GET  /api/v1/orders/admin/all
 router.get(
   '/admin/all',
-  authorize('admin'),
+  authorize('admin', 'super-admin'),
   orderController.getAllOrders
 );
 
 // PATCH /api/v1/orders/admin/:id/status
 router.patch(
   '/admin/:id/status',
-  authorize('admin'),
+  authorize('admin', 'super-admin'),
   validate(updateOrderStatusSchema),
   auditLog('ADMIN_UPDATE_ORDER_STATUS'),
   orderController.updateOrderStatus
@@ -54,7 +54,7 @@ router.patch(
 // PATCH /api/v1/orders/admin/:id/tracking
 router.patch(
   '/admin/:id/tracking',
-  authorize('admin'),
+  authorize('admin', 'super-admin'),
   validate(trackingSchema),
   orderController.addTrackingNumber
 );
@@ -62,7 +62,7 @@ router.patch(
 // POST /api/v1/orders/admin/:id/tracking-events
 router.post(
   '/admin/:id/tracking-events',
-  authorize('admin'),
+  authorize('admin', 'super-admin'),
   validate(trackingEventSchema),
   orderController.addTrackingEvent
 );

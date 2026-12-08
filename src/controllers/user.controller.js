@@ -291,6 +291,10 @@ exports.updateUser = asyncHandler(async (req, res) => {
     throw new AppError('You cannot change your own role.', 403);
   }
 
+  if (req.body.role !== undefined && req.user.role !== 'super-admin') {
+    throw new AppError('Only super-admin can change user roles.', 403);
+  }
+
   const updates = pickFields(req.body, ['role', 'isActive']);
 
   const user = await User.findByIdAndUpdate(

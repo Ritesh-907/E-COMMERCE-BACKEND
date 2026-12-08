@@ -7,13 +7,13 @@
  * and seller-scoped isolation.
  */
 
-const mongoose     = require('mongoose');
-const Product      = require('../models/Product');
-const Category     = require('../models/Category');
-const Order        = require('../models/Order');
-const SubOrder     = require('../models/SubOrder');
+const mongoose = require('mongoose');
+const Product = require('../models/Product');
+const Category = require('../models/Category');
+const Order = require('../models/Order');
+const SubOrder = require('../models/SubOrder');
 const cacheService = require('./cache.service');
-const AppError     = require('../utils/AppError');
+const AppError = require('../utils/AppError');
 
 // ── RFC-4180 CSV parser & serializer ──────────────────────────────────────────
 
@@ -22,12 +22,12 @@ function parseCsv(csvText) {
   if (!text) return [];
 
   const rows = [];
-  let row    = [];
-  let field  = '';
+  let row = [];
+  let field = '';
   let inQuotes = false;
 
   for (let i = 0; i < text.length; i++) {
-    const ch   = text[i];
+    const ch = text[i];
     const next = text[i + 1];
 
     if (inQuotes) {
@@ -47,13 +47,13 @@ function parseCsv(csvText) {
     } else if (ch === '\r' && next === '\n') {
       row.push(field.trim());
       rows.push(row);
-      row   = [];
+      row = [];
       field = '';
       i++;
     } else if (ch === '\n' || ch === '\r') {
       row.push(field.trim());
       rows.push(row);
-      row   = [];
+      row = [];
       field = '';
     } else {
       field += ch;
@@ -94,7 +94,7 @@ function escapeCsvCell(val) {
 
 function toCsv(headers, rows) {
   const headerLine = headers.map(escapeCsvCell).join(',');
-  const dataLines  = rows.map((row) =>
+  const dataLines = rows.map((row) =>
     headers.map((h) => escapeCsvCell(row[h])).join(',')
   );
   return [headerLine, ...dataLines].join('\n');
@@ -114,28 +114,28 @@ async function importProducts(rows, actorUser) {
 
   // Pre-load categories for name/slug lookup
   const categories = await Category.find().select('_id name slug').lean();
-  const catById    = new Map(categories.map((c) => [c._id.toString(), c._id]));
-  const catByKey   = new Map();
+  const catById = new Map(categories.map((c) => [c._id.toString(), c._id]));
+  const catByKey = new Map();
   for (const c of categories) {
     if (c.slug) catByKey.set(c.slug.toLowerCase(), c._id);
     if (c.name) catByKey.set(c.name.toLowerCase(), c._id);
   }
 
   let importedCount = 0;
-  let updatedCount  = 0;
-  const errors      = [];
+  let updatedCount = 0;
+  const errors = [];
 
   for (let i = 0; i < rows.length; i++) {
     const raw = rows[i];
     const rowNum = i + 1;
 
     try {
-      const name        = String(raw.name || '').trim();
+      const name = String(raw.name || '').trim();
       const description = String(raw.description || '').trim();
-      const price       = Number(raw.price);
-      const stock       = raw.stock !== undefined && raw.stock !== '' ? Number(raw.stock) : 0;
-      const sku         = raw.sku ? String(raw.sku).trim().toUpperCase() : undefined;
-      const brand       = raw.brand ? String(raw.brand).trim() : undefined;
+      const price = Number(raw.price);
+      const stock = raw.stock !== undefined && raw.stock !== '' ? Number(raw.stock) : 0;
+      const sku = raw.sku ? String(raw.sku).trim().toUpperCase() : undefined;
+      const brand = raw.brand ? String(raw.brand).trim() : undefined;
       const isPublished =
         raw.isPublished === true ||
         String(raw.isPublished).toLowerCase() === 'true' ||
@@ -170,20 +170,28 @@ async function importProducts(rows, actorUser) {
         : typeof raw.tags === 'string' && raw.tags.trim()
           ? raw.tags.split('|').map((t) => t.trim()).filter(Boolean)
           : [];
+      function buildImages(row) {
+        const raw = row.imageUrl ?? row.images ?? "";
+        const urls = Array.isArray(raw) ? raw : String(raw).split("|");
 
+        return urls
+          .map((u) => (typeof u === "string" ? u.trim() : u?.url))
+          .filter((u) => u && /^https?:\/\//i.test(u))
+          .map((url) => ({ url, public_id: null }));
+      }
       if (sku) {
         const existing = await Product.findOne({ sku });
         if (existing) {
           if (!isAdmin && existing.seller?.toString() !== actorUser._id.toString()) {
             throw new Error(`SKU "${sku}" belongs to another seller.`);
           }
-          existing.name        = name;
+          existing.name = name;
           existing.description = description;
-          existing.price       = price;
-          existing.stock       = stock;
-          existing.category    = categoryId;
+          existing.price = price;
+          existing.stock = stock;
+          existing.category = categoryId;
           if (brand !== undefined) existing.brand = brand;
-          if (tags.length > 0)     existing.tags  = tags;
+          if (tags.length > 0) existing.tags = tags;
           if (raw.isPublished !== undefined && raw.isPublished !== '') {
             existing.isPublished = isPublished;
           }
@@ -200,10 +208,11 @@ async function importProducts(rows, actorUser) {
         stock,
         sku,
         brand,
-        category:    categoryId,
+        category: categoryId,
         tags,
         isPublished,
-        seller:      actorUser._id,
+        seller: actorUser._id,
+        images: buildImages(raw)
       });
       importedCount++;
     } catch (err) {
@@ -214,10 +223,10 @@ async function importProducts(rows, actorUser) {
   await cacheService.flush('cache:/api/v1/products*');
 
   return {
-    totalRows:     rows.length,
+    totalRows: rows.length,
     importedCount,
     updatedCount,
-    failedCount:   errors.length,
+    failedCount: errors.length,
     errors,
   };
 }
@@ -226,7 +235,7 @@ async function importProducts(rows, actorUser) {
 
 async function exportProducts(actorUser, { format = 'csv', category, isPublished } = {}) {
   const isAdmin = ['admin', 'super-admin'].includes(actorUser.role);
-  const filter  = isAdmin ? {} : { seller: actorUser._id };
+  const filter = isAdmin ? {} : { seller: actorUser._id };
 
   if (category && mongoose.isValidObjectId(category)) {
     filter.category = category;
@@ -241,18 +250,18 @@ async function exportProducts(actorUser, { format = 'csv', category, isPublished
     .lean();
 
   const records = products.map((p) => ({
-    id:          p._id.toString(),
-    name:        p.name,
-    slug:        p.slug,
-    sku:         p.sku || '',
-    brand:       p.brand || '',
-    category:    p.category?.name || '',
-    price:       p.price,
-    stock:       p.stock,
-    sold:        p.sold || 0,
+    id: p._id.toString(),
+    name: p.name,
+    slug: p.slug,
+    sku: p.sku || '',
+    brand: p.brand || '',
+    category: p.category?.name || '',
+    price: p.price,
+    stock: p.stock,
+    sold: p.sold || 0,
     isPublished: Boolean(p.isPublished),
     description: p.description,
-    tags:        (p.tags || []).join('|'),
+    tags: (p.tags || []).join('|'),
   }));
 
   if (String(format).toLowerCase() === 'json') {
@@ -289,18 +298,18 @@ async function exportOrders(actorUser, { format = 'csv', status } = {}) {
       'taxPrice', 'discountAmount', 'totalPrice', 'createdAt',
     ];
     records = orders.map((o) => ({
-      orderNumber:    o.orderNumber,
-      customerEmail:  o.user?.email || '',
-      orderStatus:    o.orderStatus,
-      paymentMethod:  o.paymentMethod,
-      paymentStatus:  o.paymentStatus,
+      orderNumber: o.orderNumber,
+      customerEmail: o.user?.email || '',
+      orderStatus: o.orderStatus,
+      paymentMethod: o.paymentMethod,
+      paymentStatus: o.paymentStatus,
       shippingMethod: o.shippingMethod || 'standard',
-      itemsPrice:     o.itemsPrice,
-      shippingPrice:  o.shippingPrice,
-      taxPrice:       o.taxPrice,
+      itemsPrice: o.itemsPrice,
+      shippingPrice: o.shippingPrice,
+      taxPrice: o.taxPrice,
       discountAmount: o.discountAmount || 0,
-      totalPrice:     o.totalPrice,
-      createdAt:      o.createdAt ? new Date(o.createdAt).toISOString() : '',
+      totalPrice: o.totalPrice,
+      createdAt: o.createdAt ? new Date(o.createdAt).toISOString() : '',
     }));
   } else {
     const filter = { seller: actorUser._id };
@@ -317,15 +326,15 @@ async function exportOrders(actorUser, { format = 'csv', status } = {}) {
       'payoutStatus', 'itemsSubtotal', 'commissionAmount', 'sellerNetAmount', 'createdAt',
     ];
     records = subOrders.map((s) => ({
-      subOrderNumber:    s.subOrderNumber,
+      subOrderNumber: s.subOrderNumber,
       parentOrderNumber: s.parentOrder?.orderNumber || '',
-      buyerEmail:        s.buyer?.email || '',
+      buyerEmail: s.buyer?.email || '',
       fulfillmentStatus: s.fulfillmentStatus,
-      payoutStatus:      s.payoutStatus,
-      itemsSubtotal:     s.itemsSubtotal,
-      commissionAmount:  s.commissionAmount,
-      sellerNetAmount:   s.sellerNetAmount,
-      createdAt:         s.createdAt ? new Date(s.createdAt).toISOString() : '',
+      payoutStatus: s.payoutStatus,
+      itemsSubtotal: s.itemsSubtotal,
+      commissionAmount: s.commissionAmount,
+      sellerNetAmount: s.sellerNetAmount,
+      createdAt: s.createdAt ? new Date(s.createdAt).toISOString() : '',
     }));
   }
 

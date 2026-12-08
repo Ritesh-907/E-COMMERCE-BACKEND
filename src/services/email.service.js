@@ -578,15 +578,20 @@ async function sendOrderReceived(user, order) {
 
     const addr = order.shippingAddress || {};
 
-    const body = `
-      <p>Hi <strong>${user.name}</strong>,</p>
-
-      <p>
-        Thank you for your order. We have successfully received it and are
-        currently waiting for payment confirmation.
-      </p>
-
-      <div style="
+    const isPaid = Boolean(order.isPaid || order.paymentStatus === 'paid');
+    const paymentBanner = isPaid
+      ? `<div style="
+        background:#f0fdf4;
+        border-left:4px solid #16a34a;
+        padding:12px;
+        margin:16px 0;
+        border-radius:6px;
+      ">
+        <strong>Payment Status:</strong> Paid
+        <br />
+        Your payment has been confirmed and your order is being processed.
+      </div>`
+      : `<div style="
         background:#fff7ed;
         border-left:4px solid #f59e0b;
         padding:12px;
@@ -596,7 +601,20 @@ async function sendOrderReceived(user, order) {
         <strong>Payment Status:</strong> Pending
         <br />
         Your order will be confirmed once payment is successfully processed.
-      </div>
+      </div>`;
+
+    const body = `
+      <p>Hi <strong>${user.name}</strong>,</p>
+
+      <p>
+        Thank you for your order. ${
+          isPaid
+            ? 'We have received your payment and are preparing your items.'
+            : 'We have successfully received it and are currently waiting for payment confirmation.'
+        }
+      </p>
+
+      ${paymentBanner}
 
       <table width="100%" cellpadding="0" cellspacing="0"
              style="border:1px solid #e5e7eb;border-radius:6px;border-collapse:collapse;margin:16px 0;">

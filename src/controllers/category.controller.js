@@ -23,18 +23,30 @@ const CATEGORIES_CACHE_KEY = 'categories:all';
 exports.getAllCategories = asyncHandler(async (req, res) => {
   const { format } = req.query; // ?format=tree returns nested structure
 
-  const categories = await cacheService.remember(
-    CATEGORIES_CACHE_KEY,
-    CACHE_TTL.CATEGORIES,
-    () =>
-      Category.find({ isActive: true })
-        .populate('parent', 'name slug')
-        .sort('order name')
-        .lean()
+  const [categories, productCounts] = await Promise.all([
+    cacheService.remember(
+      CATEGORIES_CACHE_KEY,
+      CACHE_TTL.CATEGORIES,
+      () =>
+        Category.find({ isActive: true })
+          .populate('parent', 'name slug')
+          .sort('order name')
+          .lean()
+    ),
+    Product.aggregate([
+      { $group: { _id: '$category', count: { $sum: 1 } } },
+    ]),
+  ]);
+
+  const countMap = new Map(
+    productCounts.map((entry) => [String(entry._id), entry.count])
   );
 
   const locale = req.locale || 'en';
-  const localized = categories.map((c) => currencyService.localizeDocument(c, locale));
+  const localized = categories.map((c) => ({
+    ...currencyService.localizeDocument(c, locale),
+    productCount: countMap.get(String(c._id)) || 0,
+  }));
 
   if (format === 'tree') {
     const tree = buildTree(localized);

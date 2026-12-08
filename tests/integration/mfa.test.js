@@ -62,6 +62,14 @@ describe('MFA Integration Tests', () => {
     expect(verifySetupRes.status).toBe(200);
     expect(verifySetupRes.body.data.backupCodes).toHaveLength(10);
 
+    // 3b. Verify GET /api/v1/mfa/status immediately reflects mfaEnabled = true
+    const statusAfterRes = await request(app)
+      .get('/api/v1/mfa/status')
+      .set('Authorization', `Bearer ${userToken}`);
+
+    expect(statusAfterRes.status).toBe(200);
+    expect(statusAfterRes.body.data.mfaEnabled).toBe(true);
+
     // 4. Test login interception for MFA user
     const mfaLoginRes = await request(app)
       .post('/api/v1/auth/login')

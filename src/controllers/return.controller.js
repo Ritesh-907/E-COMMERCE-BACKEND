@@ -207,6 +207,16 @@ exports.processRefund = asyncHandler(async (req, res) => {
     throw new AppError('This return has already been refunded.', 400);
   }
 
+  const storeAccountService = require('../services/storeAccount.service');
+  await storeAccountService.fundAdminIssuance({
+    fundingAccount: 'refunds',
+    amount: returnDoc.refundAmount,
+    source: 'return_refund',
+    referenceId: returnDoc._id.toString(),
+    description: `Refund for return ${returnDoc.returnNumber}`,
+    performedBy: req.user._id,
+  });
+
   const order = returnDoc.order;
   const refundTo = req.body.refundTo;
   const shouldRefundToWallet =

@@ -67,15 +67,15 @@ async function getDashboardStats() {
     {
       $facet: {
         totalRevenue: [
-          { $match: { isPaid: true } },
+          { $match: { isPaid: true, orderStatus: { $ne: 'cancelled' }, paymentStatus: { $ne: 'refunded' } } },
           { $group: { _id: null, total: { $sum: '$totalPrice' } } },
         ],
         revenueToday: [
-          { $match: { isPaid: true, paidAt: { $gte: todayStart } } },
+          { $match: { isPaid: true, orderStatus: { $ne: 'cancelled' }, paymentStatus: { $ne: 'refunded' }, paidAt: { $gte: todayStart } } },
           { $group: { _id: null, total: { $sum: '$totalPrice' } } },
         ],
         revenueThisMonth: [
-          { $match: { isPaid: true, paidAt: { $gte: monthStart } } },
+          { $match: { isPaid: true, orderStatus: { $ne: 'cancelled' }, paymentStatus: { $ne: 'refunded' }, paidAt: { $gte: monthStart } } },
           { $group: { _id: null, total: { $sum: '$totalPrice' } } },
         ],
         ordersByStatus: [
@@ -89,7 +89,7 @@ async function getDashboardStats() {
           { $count: 'count' },
         ],
         topProduct: [
-          { $match: { isPaid: true } },
+          { $match: { isPaid: true, orderStatus: { $ne: 'cancelled' }, paymentStatus: { $ne: 'refunded' } } },
           { $unwind: '$items' },
           {
             $group: {
@@ -168,6 +168,8 @@ async function getRevenueByPeriod(startDate, endDate, period = 'daily') {
     {
       $match: {
         isPaid: true,
+        orderStatus: { $ne: 'cancelled' },
+        paymentStatus: { $ne: 'refunded' },
         paidAt: { $gte: startDate, $lte: endDate },
       },
     },
@@ -202,7 +204,7 @@ async function getRevenueByPeriod(startDate, endDate, period = 'daily') {
  */
 async function getTopSellingProducts(limit = 10) {
   return Order.aggregate([
-    { $match: { isPaid: true } },
+    { $match: { isPaid: true, orderStatus: { $ne: 'cancelled' }, paymentStatus: { $ne: 'refunded' } } },
     { $unwind: '$items' },
     {
       $group: {

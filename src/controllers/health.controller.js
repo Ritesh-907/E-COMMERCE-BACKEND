@@ -121,3 +121,15 @@ exports.getMetrics = async (req, res) => {
     res.status(500).end(err.message);
   }
 };
+
+/**
+ * Flush all app-scoped Redis cache keys (ec:*): POST /api/v1/health/cache/flush
+ */
+exports.flushCache = async (req, res) => {
+  const cacheService = require('../services/cache.service');
+  await cacheService.flush('*');
+  res.status(200).json({
+    success: true,
+    message: 'Redis cache flushed.',
+  });
+};

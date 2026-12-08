@@ -84,7 +84,9 @@ exports.getTicketById = asyncHandler(async (req, res) => {
 
   if (!ticket) throw new AppError('Support ticket not found.', 404);
 
-  const isOwner = ticket.user._id.toString() === req.user._id.toString();
+  const isOwner = Boolean(
+    ticket.user && ticket.user._id.toString() === req.user._id.toString()
+  );
   const isAdmin = ['admin', 'super-admin'].includes(req.user.role);
   if (!isOwner && !isAdmin) {
     throw new AppError('Not authorized to access this ticket.', 403);

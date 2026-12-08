@@ -8,6 +8,8 @@
 
 const express = require('express');
 const healthController = require('../controllers/health.controller');
+const { protect } = require('../middleware/auth.middleware');
+const { authorize } = require('../middleware/authorize.middleware');
 const { deprecate } = require('../middleware/deprecation.middleware');
 
 const router = express.Router();
@@ -25,5 +27,6 @@ router.get(
   healthController.getReadiness
 );
 router.get('/metrics', healthController.getMetrics);
+router.post('/cache/flush', protect, authorize('admin', 'super-admin'), healthController.flushCache);
 
 module.exports = router;

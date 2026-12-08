@@ -8,10 +8,10 @@
  *  Tier 1: authLimiter      → Login, Register, Forgot Password (5 req / 15 min per IP)
  *  Tier 2: mfaLimiter       → TOTP verification & setup (10 req / 15 min per IP)
  *  Tier 3: paymentLimiter   → Stripe PaymentIntents & refunds (15 req / min per IP)
- *  Tier 4: searchLimiter    → Public product search / catalog browse (60 req / min per IP)
+ *  Tier 4: searchLimiter    → Public product search / catalog browse (120 prod / 300 dev req per min per IP)
  *  Tier 5: uploadLimiter    → File upload endpoints (20 req / hr per IP)
- *  Tier 6: adminLimiter     → Admin dashboard & mutation endpoints (100 req / min)
- *  Tier 7: generalLimiter   → Global catch-all /api/v1 (100 req / 15 min per IP)
+ *  Tier 6: adminLimiter     → Admin dashboard & mutation endpoints (200 prod / 500 dev req per min)
+ *  Tier 7: generalLimiter   → Global catch-all /api (1000 prod / 5000 dev req per 15 min per IP)
  *
  * In production with multiple instances/containers, Redis keeps limits synchronized.
  * If Redis is down, it gracefully degrades to in-memory limiting without breaking requests.
@@ -20,6 +20,8 @@
 const rateLimit = require('express-rate-limit');
 const { RedisStore } = require('rate-limit-redis');
 const logger = require('../utils/logger');
+
+const isProduction = process.env.NODE_ENV === 'production';
 
 // Lazy getter for redisClient to avoid circular dependencies
 function getRedisClient() {
@@ -112,13 +114,13 @@ const paymentLimiter = rateLimit({
 });
 
 /**
- * Public Search & Catalog Limiter: 60 requests per minute.
+ * Public Search & Catalog Limiter: 120 req/min in production (300 req/min in dev).
  * Protects database aggregation pipelines and text search from DDoS.
  */
 const searchLimiter = rateLimit({
   ...sharedOptions,
   windowMs: 1 * 60 * 1000, // 1 minute
-  max: 60,
+  max: Number(process.env.SEARCH_RATE_LIMIT_MAX) || (isProduction ? 120 : 300),
   message: 'Too many search requests. Please slow down.',
   store: makeStore('search'),
 });
@@ -136,24 +138,24 @@ const uploadLimiter = rateLimit({
 });
 
 /**
- * Admin Limiter: 100 requests per minute.
+ * Admin Limiter: 200 req/min in production (500 req/min in dev).
  * Generous for admin operations while preventing rogue script loops.
  */
 const adminLimiter = rateLimit({
   ...sharedOptions,
   windowMs: 1 * 60 * 1000, // 1 minute
-  max: 100,
+  max: Number(process.env.ADMIN_RATE_LIMIT_MAX) || (isProduction ? 200 : 500),
   message: 'Admin request threshold exceeded. Please try again in a minute.',
   store: makeStore('admin'),
 });
 
 /**
- * General Limiter: 100 requests per 15 minutes across all routes.
+ * General Limiter: 1000 req/15m in production (5000 req/15m in dev) across /api routes.
  */
 const generalLimiter = rateLimit({
   ...sharedOptions,
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100,
+  max: Number(process.env.RATE_LIMIT_MAX) || (isProduction ? 1000 : 5000),
   message: 'Too many requests from this IP, please try again after 15 minutes.',
   store: makeStore('general'),
 });

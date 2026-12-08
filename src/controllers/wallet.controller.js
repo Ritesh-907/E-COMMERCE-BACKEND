@@ -122,7 +122,19 @@ exports.adminAdjustWallet = asyncHandler(async (req, res) => {
     throw new AppError('User not found.', 404);
   }
 
-  const { type, amount, description } = req.body;
+  const { type, amount, description, fundingAccount } = req.body;
+  if (type === WALLET_TX_TYPE.CREDIT) {
+    const storeAccountService = require('../services/storeAccount.service');
+    await storeAccountService.fundAdminIssuance({
+      fundingAccount: fundingAccount || 'main',
+      amount,
+      source: 'wallet_admin_credit',
+      referenceId: userId,
+      description: description || `Admin wallet credit for user ${userId}`,
+      performedBy: req.user._id,
+    });
+  }
+
   const payload = {
     userId,
     amount,

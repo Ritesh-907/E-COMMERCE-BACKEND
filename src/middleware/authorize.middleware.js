@@ -42,7 +42,11 @@ const authorize = (...roles) => (req, res, next) => {
     );
   }
 
-  if (!roles.includes(req.user.role)) {
+  const isAllowed =
+    roles.includes(req.user.role) ||
+    (roles.includes(USER_ROLES.ADMIN) && req.user.role === USER_ROLES.SUPERADMIN);
+
+  if (!isAllowed) {
     // Deliberately vague message — don't tell the client which roles ARE allowed
     return next(
       new AppError(

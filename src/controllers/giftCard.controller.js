@@ -5,8 +5,12 @@
  * ==========================================================
  */
 
-const GiftCard        = require('../models/GiftCard');
-const giftCardService = require('../services/giftCard.service');
+const GiftCard            = require('../models/GiftCard');
+const User                = require('../models/User');
+const giftCardService     = require('../services/giftCard.service');
+const storeAccountService = require('../services/storeAccount.service');
+const notificationService = require('../services/notification.service');
+const { NOTIFICATION_TYPE } = require('../utils/enums');
 const asyncHandler    = require('../utils/asyncHandler');
 const AppError        = require('../utils/AppError');
 const {
@@ -65,7 +69,16 @@ exports.getMyGiftCards = asyncHandler(async (req, res) => {
 });
 
 exports.adminCreateGiftCard = asyncHandler(async (req, res) => {
-  const { amount, code, recipientEmail, message, expiresAt } = req.body;
+  const { amount, code, recipientEmail, message, expiresAt, fundingAccount } = req.body;
+
+  await storeAccountService.fundAdminIssuance({
+    fundingAccount: fundingAccount || 'main',
+    amount,
+    source: 'gift_card_issue',
+    description: `Gift card issued${recipientEmail ? ` for ${recipientEmail}` : ''}`,
+    performedBy: req.user._id,
+  });
+
   const card = await GiftCard.create({
     code:           code || undefined,
     initialBalance: amount,
@@ -74,6 +87,25 @@ exports.adminCreateGiftCard = asyncHandler(async (req, res) => {
     message:        message || '',
     expiresAt:      expiresAt || null,
   });
+
+  if (card.recipientEmail) {
+    const recipient = await User.findOne({ email: card.recipientEmail })
+      .select('_id')
+      .lean();
+    if (recipient) {
+      notificationService
+        .createNotification({
+          userId:   recipient._id,
+          type:     NOTIFICATION_TYPE.PROMO,
+          title:    'You received a gift card!',
+          message:  `An admin issued you a $${Number(card.initialBalance).toFixed(2)} gift card. Code: ${card.code}`,
+          link:     '/gift-cards',
+          metadata: { giftCardId: card._id, code: card.code, amount: card.initialBalance },
+        })
+        .catch(() => {});
+    }
+  }
+
   createdResponse(res, { giftCard: card }, 'Gift card created.');
 });
 

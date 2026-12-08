@@ -202,7 +202,7 @@ OrderSchema.pre('save', function (next) {
 // ── Virtuals ──────────────────────────────────────────────────────────────────
 
 OrderSchema.virtual('itemCount').get(function () {
-  return this.items.reduce((sum, item) => sum + item.quantity, 0);
+  return (this.items || []).reduce((sum, item) => sum + item.quantity, 0);
 });
 
 // ─────────────────────────────────────────────────────────────────────────────

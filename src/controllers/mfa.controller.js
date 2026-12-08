@@ -17,6 +17,7 @@
 const User         = require('../models/User');
 const mfaService   = require('../services/mfa.service');
 const authService  = require('../services/auth.service');
+const cacheService = require('../services/cache.service');
 const asyncHandler = require('../utils/asyncHandler');
 const AppError     = require('../utils/AppError');
 const { successResponse, createdResponse } = require('../utils/response');
@@ -34,10 +35,11 @@ const COOKIE_OPTIONS = {
 
 /**
  * Returns whether MFA is enabled for the authenticated user.
- * Lightweight – no extra DB hit because req.user is already loaded.
+ * Reads directly from MongoDB so cached session user snapshots never show stale status.
  */
 exports.getStatus = asyncHandler(async (req, res) => {
-  successResponse(res, { mfaEnabled: req.user.mfaEnabled }, 'MFA status retrieved.');
+  const user = await User.findById(req.user._id).select('+mfaEnabled');
+  successResponse(res, { mfaEnabled: Boolean(user?.mfaEnabled) }, 'MFA status retrieved.');
 });
 
 // ── POST /mfa/setup ──────────────────────────────────────────────────────────
@@ -103,6 +105,7 @@ exports.verifySetup = asyncHandler(async (req, res) => {
 
   const { rawBackupCodes } = await mfaService.verifyAndEnableMfa(user, totpCode);
   await user.save({ validateBeforeSave: false });
+  await cacheService.del(`user:${user._id}`);
 
   logger.info('MFA setup confirmed and enabled', { userId: user._id });
 
@@ -265,6 +268,7 @@ exports.disable = asyncHandler(async (req, res) => {
 
   mfaService.disableMfa(user);
   await user.save({ validateBeforeSave: false });
+  await cacheService.del(`user:${user._id}`);
 
   logger.info('MFA disabled by user', { userId: user._id });
 

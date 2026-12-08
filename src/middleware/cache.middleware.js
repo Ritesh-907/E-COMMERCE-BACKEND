@@ -15,7 +15,8 @@
  *   invalidateCache(pattern)  — bust keys matching a pattern (for mutations)
  */
 
-const logger = require('../utils/logger');
+const logger       = require('../utils/logger');
+const cacheService = require('../services/cache.service');
 
 // Lazy import to avoid circular dep at startup
 const getRedisClient = () => require('../config/redis').redisClient;
@@ -85,42 +86,12 @@ const cache = (ttlSeconds) => async (req, res, next) => {
 
 /**
  * Delete all Redis keys matching a glob pattern.
- * Uses SCAN (cursor-based) to avoid blocking the server with KEYS on large datasets.
+ * Delegates to cacheService.flush() so keyPrefix stripping is handled uniformly.
  *
  * @param {string} pattern — glob pattern, e.g. 'cache:/api/v1/products*'
  */
 async function invalidateCache(pattern) {
-  const client = getRedisClient();
-
-  if (!client || client.status !== 'ready') return;
-
-  try {
-    const keys      = [];
-    let   cursor    = '0';
-    // The client adds the 'ec:' keyPrefix automatically, but SCAN sees the
-    // raw keys in Redis, so we must include the prefix in the pattern.
-    const rawPattern = `ec:${pattern}`;
-
-    do {
-      const [nextCursor, batch] = await client.scan(
-        cursor,
-        'MATCH', rawPattern,
-        'COUNT', 100
-      );
-      cursor = nextCursor;
-      keys.push(...batch);
-    } while (cursor !== '0');
-
-    if (keys.length === 0) return;
-
-    // Delete in one round-trip using the raw keys (already prefixed)
-    // ioredis.del accepts an array
-    await client.del(keys);
-
-    logger.debug('Cache invalidated', { pattern, deleted: keys.length });
-  } catch (err) {
-    logger.warn('Cache invalidation failed', { pattern, error: err.message });
-  }
+  await cacheService.flush(pattern);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

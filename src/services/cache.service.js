@@ -109,7 +109,8 @@ async function flush(pattern) {
   if (!isReady()) return;
 
   const client     = getClient();
-  const rawPattern = `ec:${pattern}`;
+  const prefix     = client.options?.keyPrefix ?? '';
+  const rawPattern = prefix && !pattern.startsWith(prefix) ? `${prefix}${pattern}` : pattern;
   const keys       = [];
   let   cursor     = '0';
 
@@ -126,10 +127,15 @@ async function flush(pattern) {
 
     if (keys.length === 0) return;
 
-    // Delete in one round-trip
-    await client.del(keys);
+    // SCAN returns raw Redis keys including keyPrefix ('ec:'), whereas client.del()
+    // automatically prepends keyPrefix — strip it once so keys aren't double-prefixed.
+    const keysToDelete = prefix
+      ? keys.map((k) => (k.startsWith(prefix) ? k.slice(prefix.length) : k))
+      : keys;
 
-    logger.debug('Cache flushed', { pattern, deleted: keys.length });
+    await client.del(keysToDelete);
+
+    logger.debug('Cache flushed', { pattern, deleted: keysToDelete.length });
   } catch (err) {
     logger.warn('cache.flush failed', { pattern, error: err.message });
   }

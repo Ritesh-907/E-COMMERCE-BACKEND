@@ -95,8 +95,8 @@ exports.getTopCategories = asyncHandler(async (req, res) => {
     CACHE_TTL.ANALYTICS,
     async () => {
       return Order.aggregate([
-        // Only count paid orders
-        { $match: { isPaid: true } },
+        // Only count paid, non-cancelled, non-refunded orders
+        { $match: { isPaid: true, orderStatus: { $ne: 'cancelled' }, paymentStatus: { $ne: 'refunded' } } },
         // Flatten the items array
         { $unwind: "$items" },
         // Join to products to get the category
@@ -108,7 +108,7 @@ exports.getTopCategories = asyncHandler(async (req, res) => {
             as: "productDoc",
           },
         },
-        { $unwind: { path: "$productDoc", preserveNullAndEmpty: false } },
+        { $unwind: { path: "$productDoc", preserveNullAndEmptyArrays: false } },
         // Join to categories for the name
         {
           $lookup: {
@@ -118,7 +118,7 @@ exports.getTopCategories = asyncHandler(async (req, res) => {
             as: "categoryDoc",
           },
         },
-        { $unwind: { path: "$categoryDoc", preserveNullAndEmpty: false } },
+        { $unwind: { path: "$categoryDoc", preserveNullAndEmptyArrays: false } },
         // Group by category
         {
           $group: {
