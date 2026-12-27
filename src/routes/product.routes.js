@@ -16,7 +16,6 @@ const { protect, optionalAuth } = require('../middleware/auth.middleware');
 const { authorize }        = require('../middleware/authorize.middleware');
 const { checkOwnership }   = require('../middleware/ownership.middleware');
 const { uploadMultiple }   = require('../middleware/upload.middleware');
-const { cache }            = require('../middleware/cache.middleware');
 const { searchLimiter }    = require('../config/rateLimit');
 const { validate }         = require('../middleware/validate.middleware');
 const {
@@ -42,13 +41,13 @@ router.use('/:productId/questions', questionRouter);
 // ── Public routes ─────────────────────────────────────────────────────────────
 
 // Static discovery paths MUST precede /:id
-router.get('/featured', searchLimiter, cache(3600), productController.getFeaturedProducts);
+router.get('/featured', searchLimiter, productController.getFeaturedProducts);
 router.get('/search/facets', searchLimiter, productController.searchWithFacets);
 router.get('/search/autocomplete', searchLimiter, productController.autocomplete);
 router.get('/recommendations/recently-viewed', protect, productController.getRecentlyViewedProducts);
 
 // GET /api/v1/products
-router.get('/', searchLimiter, cache(300), productController.getAllProducts);
+router.get('/', searchLimiter, productController.getAllProducts);
 
 // GET /api/v1/products/:id
 router.get('/:id', optionalAuth, productController.getProductById);

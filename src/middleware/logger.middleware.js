@@ -14,10 +14,16 @@
 const fs = require('fs');
 const { createLogger, format, transports } = require('winston');
 const logger = require('../utils/logger');
+const { summarizeGeo } = require('../services/geo.service');
 
 const { getISTTimestamp, getLogFiles, safeStringify, sanitiseData } = logger;
 
 const STATIC_ASSET_RE = /\.(?:css|js|png|jpg|jpeg|gif|svg|ico|woff2?|map)$/i;
+const URL_SECRET_PARAM_RE = /([?&](?:token|ticket|resetToken|verificationToken|secret|apiKey)=)([^&\s]+)/gi;
+
+function maskUrlQuerySecrets(url) {
+  return String(url || '').replace(URL_SECRET_PARAM_RE, '$1[REDACTED]');
+}
 
 /**
  * Skip only browser favicon & static Swagger UI bundle assets so every API
@@ -36,7 +42,7 @@ function shouldSkip(req) {
  * Build a complete, sanitised JSON record for an HTTP request/response lifecycle.
  */
 function buildHttpLogEntry(req, res, durationMs) {
-  const rawUrl = req.originalUrl || req.url || '';
+  const rawUrl = maskUrlQuerySecrets(req.originalUrl || req.url || '');
   const routePattern = req.route?.path ? `${req.baseUrl || ''}${req.route.path}` : null;
   const contentLengthHeader = res.getHeader('content-length');
   const contentLength =
@@ -58,6 +64,7 @@ function buildHttpLogEntry(req, res, durationMs) {
       protocol: req.protocol,
       httpVersion: req.httpVersion,
       ip: req.ip || req.socket?.remoteAddress || null,
+      ...(req.geo ? { geo: summarizeGeo(req.geo) } : {}),
       ...(Array.isArray(req.ips) && req.ips.length > 0 ? { ips: req.ips } : {}),
       headers: sanitiseData(req.headers || {}),
       query: sanitiseData(req.query || {}),

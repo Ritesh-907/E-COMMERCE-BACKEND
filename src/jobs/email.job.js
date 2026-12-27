@@ -3,58 +3,37 @@
 /**
  * jobs/email.job.js — Async Email Queue & Worker (BullMQ + Redis)
  * ================================================================
- * Separates Queue creation, Worker execution, and Bull Board monitoring.
- * Uses an isolated `prefix` (`BULLMQ_PREFIX` or `"bullmq"`) so local/v2
- * BullMQ queues never collide with legacy `bull` workers sharing Redis.
- *
- * Queue name : email-queue
- * Concurrency: 5 concurrent jobs
- * Retries    : 3 attempts with exponential backoff starting at 2 s
+ * Hardened with shared BullMQ Redis connection, Upstash-tuned worker
+ * polling, rate limiting, priorities, deduplication, UnrecoverableError
+ * handling, dead-letter queue routing, and graceful shutdown.
  */
 
-const { Queue, Worker } = require("bullmq");
+const { Queue, Worker, UnrecoverableError } = require("bullmq");
 const emailService = require("../services/email.service");
 const logger = require("../utils/logger");
+const {
+  getBullMQConnectionOptions,
+  getQueuePrefix,
+  getTunedWorkerOptions,
+  isQueueConnectionReady,
+} = require("../config/bullmq");
+const { moveToDeadLetterQueue } = require("./dlq.job");
 
-// ── Redis Connection Parser for BullMQ ─────────────────────────────────────────
+const EMAIL_PRIORITY = {
+  passwordReset: 1,
+  verification: 1,
+  securityAlert: 2,
+  orderConfirm: 3,
+  orderReceived: 3,
+  orderStatus: 4,
+  welcome: 5,
+  backInStock: 7,
+  priceDrop: 7,
+  lowStock: 8,
+  abandonedCart: 9,
+};
 
-function getRedisConnection() {
-  const rawUrl = process.env.REDIS_URL || "redis://127.0.0.1:6379";
-  try {
-    const parsed = new URL(rawUrl);
-    return {
-      host: parsed.hostname || "127.0.0.1",
-      port: Number(parsed.port) || 6379,
-      password: parsed.password || undefined,
-      username: parsed.username || undefined,
-      tls: rawUrl.startsWith("rediss://") ? {} : undefined,
-      maxRetriesPerRequest: null,
-      enableReadyCheck: false,
-    };
-  } catch {
-    return {
-      host: "127.0.0.1",
-      port: 6379,
-      maxRetriesPerRequest: null,
-      enableReadyCheck: false,
-    };
-  }
-}
-
-function getQueuePrefix() {
-  return process.env.BULLMQ_PREFIX || "bullmq";
-}
-
-function isRedisReady() {
-  try {
-    const { redisClient } = require("../config/redis");
-    return Boolean(redisClient && redisClient.status === "ready");
-  } catch {
-    return false;
-  }
-}
-
-const connection = getRedisConnection();
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const queuePrefix = getQueuePrefix();
 
 // ── Shared Email Job Dispatcher ────────────────────────────────────────────────
@@ -106,7 +85,7 @@ async function dispatchEmail(type, data) {
       return emailService.sendAbandonedCartEmail(data.user, data.cart);
 
     default:
-      throw new Error(`Unknown email job type: "${type}"`);
+      throw new UnrecoverableError(`Unknown email job type: "${type}"`);
   }
 }
 
@@ -116,7 +95,7 @@ let emailQueue = null;
 
 if (process.env.NODE_ENV !== "test") {
   emailQueue = new Queue("email-queue", {
-    connection,
+    connection: getBullMQConnectionOptions(),
     prefix: queuePrefix,
     defaultJobOptions: {
       attempts: 3,
@@ -144,23 +123,37 @@ function startEmailWorker() {
   emailWorker = new Worker(
     "email-queue",
     async (job) => {
-      const { type, to, data } = job.data;
+      const { type, to, data, requestId } = job.data;
+
+      if (!to || !EMAIL_RE.test(String(to))) {
+        await job.log(`Permanent failure: invalid recipient email "${to}"`);
+        throw new UnrecoverableError(`Invalid recipient email: "${to}"`);
+      }
+
+      await job.updateProgress(10);
+      await job.log(`Starting email dispatch type=${type} requestId=${requestId || "n/a"}`);
 
       logger.debug("Processing email job (BullMQ)", {
         jobId: job.id,
         type,
-        to,
+        requestId: requestId || null,
         attempt: job.attemptsMade + 1,
       });
 
-      return dispatchEmail(type, data);
+      await job.updateProgress(50);
+      const result = await dispatchEmail(type, data);
+      await job.updateProgress(100);
+      await job.log(`Email dispatched successfully (${type})`);
+
+      return result;
     },
-    {
-      connection,
-      prefix: queuePrefix,
-      concurrency: 5,
-      lockDuration: 30_000,
-    }
+    getTunedWorkerOptions({
+      concurrency: Number(process.env.EMAIL_WORKER_CONCURRENCY) || 5,
+      limiter: {
+        max: Number(process.env.EMAIL_RATE_LIMIT_MAX) || 20,
+        duration: Number(process.env.EMAIL_RATE_LIMIT_DURATION_MS) || 1000,
+      },
+    })
   );
 
   emailWorker.on("ready", () => {
@@ -173,19 +166,32 @@ function startEmailWorker() {
   emailWorker.on("completed", (job) => {
     logger.info("Email job completed (BullMQ)", {
       jobId: job.id,
-      type: job.data.type,
-      to: job.data.to,
+      type: job.data?.type,
+      requestId: job.data?.requestId || null,
     });
   });
 
-  emailWorker.on("failed", (job, err) => {
+  emailWorker.on("failed", async (job, err) => {
     logger.error("Email job failed (BullMQ)", {
       jobId: job?.id,
       type: job?.data?.type,
-      to: job?.data?.to,
+      requestId: job?.data?.requestId || null,
       attemptsMade: job?.attemptsMade,
       error: err.message,
     });
+
+    const maxAttempts = job?.opts?.attempts || 1;
+    if (job && (err instanceof UnrecoverableError || job.attemptsMade >= maxAttempts)) {
+      await moveToDeadLetterQueue({
+        originalQueue: "email-queue",
+        job,
+        error: err,
+      });
+    }
+  });
+
+  emailWorker.on("stalled", (jobId) => {
+    logger.warn("Email job stalled (BullMQ)", { jobId, queue: "email-queue" });
   });
 
   emailWorker.on("error", (err) => {
@@ -200,41 +206,48 @@ function startEmailWorker() {
 /**
  * Enqueue a transactional email in BullMQ, falling back to direct SMTP send
  * if Redis/BullMQ is unavailable so emails are never silently dropped.
- *
- * @param {string} type    — email type key
- * @param {string} to      — recipient email address
- * @param {object} data    — payload
- * @param {object} [opts]  — custom BullMQ job options
- * @returns {Promise<import('bullmq').Job|null>}
  */
 async function addEmailJob(type, to, data, opts = {}) {
   if (process.env.NODE_ENV === "test") {
     return null;
   }
 
-  if (emailQueue && isRedisReady()) {
+  const requestId = opts.requestId || data?.requestId || null;
+  const priority = opts.priority ?? EMAIL_PRIORITY[type] ?? 5;
+  const jobOpts = { ...opts, priority };
+  delete jobOpts.requestId;
+
+  if (type === "abandonedCart" && data?.cart?._id && !jobOpts.deduplication) {
+    jobOpts.deduplication = {
+      id: `abandoned-cart-${data.cart._id}`,
+      ttl: 24 * 60 * 60 * 1000,
+    };
+  }
+
+  if (emailQueue) {
     try {
       const job = await emailQueue.add(
         "sendEmail",
-        { type, to, data },
-        { ...opts }
+        { type, to, data, requestId },
+        jobOpts
       );
       logger.debug("Email job enqueued (BullMQ)", {
         jobId: job.id,
         type,
-        to,
+        priority,
+        requestId,
         prefix: queuePrefix,
       });
       return job;
     } catch (err) {
       logger.warn("Failed to enqueue email job, falling back to direct send", {
         type,
-        to,
+        requestId,
         error: err.message,
       });
     }
   } else {
-    logger.warn("Redis queue not ready, sending email directly", { type, to });
+    logger.warn("Email queue not initialized, sending email directly", { type, requestId });
   }
 
   try {
@@ -242,7 +255,7 @@ async function addEmailJob(type, to, data, opts = {}) {
   } catch (err) {
     logger.error("Direct email fallback failed", {
       type,
-      to,
+      requestId,
       error: err.message,
     });
   }
@@ -257,6 +270,16 @@ function initEmailJob() {
   });
 }
 
+async function closeEmailJob() {
+  if (emailWorker) {
+    await emailWorker.close();
+    emailWorker = null;
+  }
+  if (emailQueue) {
+    await emailQueue.close();
+  }
+}
+
 module.exports = {
   emailQueue,
   emailWorker,
@@ -264,5 +287,6 @@ module.exports = {
   dispatchEmail,
   initEmailJob,
   startEmailWorker,
+  closeEmailJob,
   getQueuePrefix,
 };

@@ -220,7 +220,10 @@ async function importProducts(rows, actorUser) {
     }
   }
 
-  await cacheService.flush('cache:/api/v1/products*');
+  await Promise.all([
+    cacheService.flush('cache:/api/v1/products*'),
+    cacheService.flush('cache:/api/v1/categories*'),
+  ]);
 
   return {
     totalRows: rows.length,

@@ -179,7 +179,9 @@ npm run dev           # Starts server on http://localhost:5000
 | `NODE_ENV` | Runtime mode | `development` / `production` / `test` |
 | `CLIENT_URL` | Frontend origin (CORS + email links) | `http://localhost:3000` |
 | `MONGO_URI` | MongoDB connection string | `mongodb://localhost:27017/ecommerce` |
-| `REDIS_URL` | Redis connection URL | `redis://127.0.0.1:6379` |
+| `REDIS_URL` | Redis connection URL (cache & fallback for queues) | `redis://127.0.0.1:6379` |
+| `BULLMQ_REDIS_URL` | Dedicated Redis/Upstash URL (`rediss://`, `noeviction`) for BullMQ queues | _(falls back to `REDIS_URL`)_ |
+| `USE_BULLMQ_SCHEDULERS` | Use BullMQ `upsertJobScheduler` instead of `node-cron` | `true` |
 | `JWT_SECRET` / `JWT_REFRESH_SECRET` | JWT signing secrets | 32+ char secret |
 | `JWT_EXPIRE` / `JWT_REFRESH_EXPIRE` | Token lifetimes | `15m` / `7d` |
 | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` | Stripe API & webhook verification | `sk_test_...` / `whsec_...` |

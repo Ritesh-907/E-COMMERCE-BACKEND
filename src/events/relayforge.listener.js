@@ -25,7 +25,7 @@ function serializeOrderPayload(order, user = null) {
     paymentStatus: order.paymentStatus,
     isPaid: Boolean(order.isPaid),
     totalPrice: order.totalPrice,
-    currency: order.currency || 'USD',
+    currency: order.currency || 'INR',
     itemCount: Array.isArray(order.items) ? order.items.length : 0,
     user: user
       ? { id: user._id?.toString(), name: user.name, email: user.email }

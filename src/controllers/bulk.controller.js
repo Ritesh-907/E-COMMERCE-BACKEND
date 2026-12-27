@@ -6,6 +6,7 @@
  */
 
 const bulkService  = require('../services/bulk.service');
+const { addBulkJob } = require('../jobs/bulk.job');
 const asyncHandler = require('../utils/asyncHandler');
 const AppError     = require('../utils/AppError');
 const { successResponse } = require('../utils/response');
@@ -34,6 +35,21 @@ exports.importProducts = asyncHandler(async (req, res) => {
       'Provide a CSV/JSON file, `csv` string, or `products` array.',
       400
     );
+  }
+
+  if (req.query.async === 'true') {
+    const job = await addBulkJob({
+      action: 'importProducts',
+      rows,
+      userId: req.user._id.toString(),
+    });
+    if (job) {
+      return res.status(202).json({
+        status: 'success',
+        message: 'Bulk product import queued.',
+        data: { jobId: job.id, queue: 'bulk-queue' },
+      });
+    }
   }
 
   const summary = await bulkService.importProducts(rows, req.user);

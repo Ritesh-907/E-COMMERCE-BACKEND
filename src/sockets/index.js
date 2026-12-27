@@ -137,9 +137,10 @@ function initSocket(httpServer) {
     // ── Admin room ──────────────────────────────────────────────────────────
     // All admin users share a broadcast room for system-wide alerts
     // (low stock, new orders, flagged reviews, etc.).
-    if (socket.userRole === 'admin') {
+    if (['admin', 'super-admin'].includes(socket.userRole)) {
       socket.join('admin-room');
-      logger.debug('Admin joined admin-room', { userId: socket.userId });
+      socket.join('admin:queues');
+      logger.debug('Admin joined admin-room and admin:queues', { userId: socket.userId });
     }
 
     logger.debug('Socket connected', {

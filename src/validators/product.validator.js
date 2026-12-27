@@ -177,6 +177,11 @@ const createProductSchema = Joi.object({
       })
     )
     .optional(),
+
+  imageUrls: Joi.array()
+    .items(Joi.string().trim().uri({ scheme: ['http', 'https'] }))
+    .max(5)
+    .optional(),
 });
 
 // ── updateProductSchema ───────────────────────────────────────────────────────
@@ -194,13 +199,18 @@ const updateProductSchema = createProductSchema
     // Prevent createProductSchema's default(false) from unpublishing on partial PATCH
     isPublished: Joi.boolean().optional(),
 
-    // Array of Cloudinary public_ids to delete from the existing images
+    // Array of Cloudinary public_ids or URLs to delete from the existing images
     removeImages: Joi.array()
       .items(Joi.string().trim())
       .optional()
       .messages({
         'array.base': 'removeImages must be an array of image IDs.',
       }),
+
+    imageUrls: Joi.array()
+      .items(Joi.string().trim().uri({ scheme: ['http', 'https'] }))
+      .max(5)
+      .optional(),
   })
   .min(1)  // At least one field required for a PATCH
   .messages({

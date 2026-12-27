@@ -3,45 +3,27 @@
 /**
  * jobs/webhook.job.js — Async Outbound Webhook Delivery Queue & Worker (BullMQ)
  * =============================================================================
- * Handles reliable asynchronous webhook dispatches with exponential backoff
- * retries and concurrency control.
+ * Hardened with shared BullMQ Redis connection, Upstash-tuned worker
+ * polling, rate limiting, UnrecoverableError on 4xx client errors,
+ * dead-letter queue routing, job progress/logs, and graceful shutdown.
  */
 
-const { Queue, Worker } = require("bullmq");
+const { Queue, Worker, UnrecoverableError } = require("bullmq");
 const logger = require("../utils/logger");
 const { publishToRelayForge } = require("../services/relayforge.service");
+const {
+  getBullMQConnectionOptions,
+  getQueuePrefix,
+  getTunedWorkerOptions,
+} = require("../config/bullmq");
+const { moveToDeadLetterQueue } = require("./dlq.job");
 
-function getRedisConnection() {
-  const rawUrl = process.env.REDIS_URL || "redis://127.0.0.1:6379";
-  try {
-    const parsed = new URL(rawUrl);
-    return {
-      host: parsed.hostname || "127.0.0.1",
-      port: Number(parsed.port) || 6379,
-      password: parsed.password || undefined,
-      username: parsed.username || undefined,
-      tls: rawUrl.startsWith("rediss://") ? {} : undefined,
-      maxRetriesPerRequest: null,
-      enableReadyCheck: false,
-    };
-  } catch {
-    return {
-      host: "127.0.0.1",
-      port: 6379,
-      maxRetriesPerRequest: null,
-      enableReadyCheck: false,
-    };
-  }
-}
-
-const connection = getRedisConnection();
-const queuePrefix = process.env.BULLMQ_PREFIX || "bullmq";
-
+const queuePrefix = getQueuePrefix();
 let webhookQueue = null;
 
 if (process.env.NODE_ENV !== "test") {
   webhookQueue = new Queue("webhook-queue", {
-    connection,
+    connection: getBullMQConnectionOptions(),
     prefix: queuePrefix,
     defaultJobOptions: {
       attempts: 5,
@@ -61,6 +43,14 @@ if (process.env.NODE_ENV !== "test") {
 
 let webhookWorker = null;
 
+function isPermanentHttpFailure(err) {
+  if (!err?.message) return false;
+  const match = err.message.match(/HTTP (\d{3})/);
+  if (!match) return false;
+  const code = Number(match[1]);
+  return code >= 400 && code < 500 && code !== 429;
+}
+
 function startWebhookWorker() {
   if (webhookWorker || process.env.NODE_ENV === "test") {
     return webhookWorker;
@@ -71,42 +61,91 @@ function startWebhookWorker() {
   webhookWorker = new Worker(
     "webhook-queue",
     async (job) => {
-      const { subscriptionId, event, payload } = job.data;
-      if (subscriptionId === "relayforge") {
-        return await publishToRelayForge(event, payload, `ecom:job:${job.id}`);
+      const { subscriptionId, event, payload, requestId } = job.data;
+
+      await job.updateProgress(10);
+      await job.log(`Dispatching webhook event=${event} subscription=${subscriptionId} requestId=${requestId || "n/a"}`);
+
+      try {
+        let result;
+        if (subscriptionId === "relayforge") {
+          result = await publishToRelayForge(event, payload, `ecom:job:${job.id}`);
+        } else {
+          result = await webhookService.deliverPayload({ subscriptionId, event, payload });
+        }
+        await job.updateProgress(100);
+        await job.log(`Webhook delivered (${event})`);
+        return result;
+      } catch (err) {
+        if (isPermanentHttpFailure(err)) {
+          await job.log(`Permanent 4xx failure, skipping retries: ${err.message}`);
+          throw new UnrecoverableError(err.message);
+        }
+        throw err;
       }
-      return await webhookService.deliverPayload({ subscriptionId, event, payload });
     },
-    {
-      connection,
-      prefix: queuePrefix,
-      concurrency: 10,
-    }
+    getTunedWorkerOptions({
+      concurrency: Number(process.env.WEBHOOK_WORKER_CONCURRENCY) || 10,
+      limiter: {
+        max: Number(process.env.WEBHOOK_RATE_LIMIT_MAX) || 50,
+        duration: Number(process.env.WEBHOOK_RATE_LIMIT_DURATION_MS) || 1000,
+      },
+    })
   );
 
-  webhookWorker.on("completed", (job) => {
-    logger.debug("Webhook delivered successfully", {
-      jobId: job.id,
-      event: job.data?.event,
+  webhookWorker.on("ready", () => {
+    logger.info("Webhook worker ready (BullMQ)", {
+      queue: "webhook-queue",
+      prefix: queuePrefix,
     });
   });
 
-  webhookWorker.on("failed", (job, err) => {
-    logger.warn("Webhook delivery attempt failed", {
+  webhookWorker.on("completed", (job) => {
+    logger.info("Webhook delivered successfully", {
       jobId: job.id,
       event: job.data?.event,
-      attemptsMade: job.attemptsMade,
+      requestId: job.data?.requestId || null,
+    });
+  });
+
+  webhookWorker.on("failed", async (job, err) => {
+    logger.warn("Webhook delivery attempt failed", {
+      jobId: job?.id,
+      event: job?.data?.event,
+      requestId: job?.data?.requestId || null,
+      attemptsMade: job?.attemptsMade,
       error: err.message,
     });
+
+    const maxAttempts = job?.opts?.attempts || 1;
+    if (job && (err instanceof UnrecoverableError || job.attemptsMade >= maxAttempts)) {
+      await moveToDeadLetterQueue({
+        originalQueue: "webhook-queue",
+        job,
+        error: err,
+      });
+    }
+  });
+
+  webhookWorker.on("stalled", (jobId) => {
+    logger.warn("Webhook job stalled (BullMQ)", { jobId, queue: "webhook-queue" });
+  });
+
+  webhookWorker.on("error", (err) => {
+    logger.error("Webhook worker connection error", { error: err.message });
   });
 
   return webhookWorker;
 }
 
 async function addWebhookJob(subscriptionId, event, payload, opts = {}) {
+  const requestId = opts.requestId || null;
+  const jobOpts = { ...opts };
+  delete jobOpts.requestId;
+
   if (process.env.NODE_ENV === "test" || !webhookQueue) {
     if (subscriptionId === "relayforge") {
-      return await publishToRelayForge(event, payload, opts.jobId);
+      return await publishToRelayForge(event, payload, jobOpts.jobId);
     }
     const webhookService = require("../services/webhook.service");
     return await webhookService.deliverPayload({ subscriptionId, event, payload });
@@ -115,18 +154,29 @@ async function addWebhookJob(subscriptionId, event, payload, opts = {}) {
   try {
     const job = await webhookQueue.add(
       "dispatchWebhook",
-      { subscriptionId, event, payload },
-      { ...opts }
+      { subscriptionId, event, payload, requestId },
+      jobOpts
     );
     return job;
   } catch (err) {
     logger.error("Failed to enqueue webhook job, falling back to direct delivery", {
       subscriptionId,
       event,
+      requestId,
       error: err.message,
     });
     const webhookService = require("../services/webhook.service");
     return await webhookService.deliverPayload({ subscriptionId, event, payload });
+  }
+}
+
+async function closeWebhookJob() {
+  if (webhookWorker) {
+    await webhookWorker.close();
+    webhookWorker = null;
+  }
+  if (webhookQueue) {
+    await webhookQueue.close();
   }
 }
 
@@ -135,4 +185,5 @@ module.exports = {
   webhookWorker,
   startWebhookWorker,
   addWebhookJob,
+  closeWebhookJob,
 };

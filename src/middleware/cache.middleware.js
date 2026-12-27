@@ -32,15 +32,19 @@ const getRedisClient = () => require('../config/redis').redisClient;
  * @param {number} ttlSeconds — how long to keep the cached response
  */
 const cache = (ttlSeconds) => async (req, res, next) => {
-  // Only cache GET requests — mutations must never be cached
-  if (req.method !== 'GET') return next();
+  // Only cache GET requests — and only when ENABLE_RESPONSE_CACHE=true
+  if (req.method !== 'GET' || process.env.ENABLE_RESPONSE_CACHE !== 'true') {
+    return next();
+  }
 
   const client = getRedisClient();
 
   // Degrade gracefully if Redis is not ready
   if (!client || client.status !== 'ready') return next();
 
-  const key = `cache:${req.originalUrl}`;
+  const currency = req.currency || 'INR';
+  const locale = req.locale || 'en';
+  const key = `cache:${req.originalUrl}:cur=${currency}:loc=${locale}`;
 
   try {
     const cached = await client.get(key);

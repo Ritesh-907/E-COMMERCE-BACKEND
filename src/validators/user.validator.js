@@ -37,6 +37,12 @@ const updateUserSchema = Joi.object({
     .messages({
       'string.pattern.base': 'Please enter a valid phone number (7–20 characters, digits, spaces, +, -, (, ) allowed).',
     }),
+
+  avatarUrl: Joi.string()
+    .trim()
+    .uri({ scheme: ['http', 'https'] })
+    .optional()
+    .allow(''),
 });
 
 // ── adminUpdateUserSchema — admin updating another user ───────────────────────

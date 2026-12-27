@@ -85,6 +85,8 @@ exports.createCategory = asyncHandler(async (req, res) => {
 
   if (req.file) {
     image = await uploadService.uploadImage(req.file.buffer, 'ecommerce/categories');
+  } else if (req.body.imageUrl && /^https?:\/\//i.test(String(req.body.imageUrl).trim())) {
+    image = { url: String(req.body.imageUrl).trim(), public_id: null };
   }
 
   const category = await Category.create({
@@ -92,7 +94,7 @@ exports.createCategory = asyncHandler(async (req, res) => {
     ...(image && { image }),
   });
 
-  await cacheService.del(CATEGORIES_CACHE_KEY);
+  await invalidateCategoryCaches();
 
   createdResponse(res, { category }, 'Category created successfully.');
 });
@@ -113,6 +115,11 @@ exports.updateCategory = asyncHandler(async (req, res) => {
       await uploadService.deleteImage(category.image.public_id).catch(() => {});
     }
     category.image = await uploadService.uploadImage(req.file.buffer, 'ecommerce/categories');
+  } else if (req.body.imageUrl && /^https?:\/\//i.test(String(req.body.imageUrl).trim())) {
+    if (category.image?.public_id) {
+      await uploadService.deleteImage(category.image.public_id).catch(() => {});
+    }
+    category.image = { url: String(req.body.imageUrl).trim(), public_id: null };
   }
 
   const allowed = ['name', 'parent', 'isActive', 'order'];
@@ -122,7 +129,7 @@ exports.updateCategory = asyncHandler(async (req, res) => {
 
   await category.save(); // pre-save hook regenerates slug if name changed
 
-  await cacheService.del(CATEGORIES_CACHE_KEY);
+  await invalidateCategoryCaches();
 
   successResponse(res, { category }, 'Category updated successfully.');
 });
@@ -161,10 +168,17 @@ exports.deleteCategory = asyncHandler(async (req, res) => {
   }
 
   await category.deleteOne();
-  await cacheService.del(CATEGORIES_CACHE_KEY);
+  await invalidateCategoryCaches();
 
   successResponse(res, null, 'Category deleted successfully.');
 });
+
+async function invalidateCategoryCaches() {
+  await Promise.all([
+    cacheService.del(CATEGORIES_CACHE_KEY),
+    cacheService.flush('cache:/api/v1/categories*'),
+  ]);
+}
 
 // ── Helper: build nested category tree ───────────────────────────────────────
 
@@ -184,6 +198,16 @@ function buildTree(categories) {
       tree.push(map[cat._id.toString()]);
     }
   });
+
+  const sumProductCounts = (node) => {
+    const childSum = (node.children || []).reduce(
+      (sum, child) => sum + sumProductCounts(child),
+      0
+    );
+    node.productCount = (Number(node.productCount) || 0) + childSum;
+    return node.productCount;
+  };
+  tree.forEach(sumProductCounts);
 
   return tree;
 }

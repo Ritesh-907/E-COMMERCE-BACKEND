@@ -62,10 +62,80 @@ const dbQueryCounter = new client.Counter({
   registers: [register],
 });
 
+// ── BullMQ Queue Gauges ───────────────────────────────────────────────────────
+
+const bullmqQueueJobsGauge = new client.Gauge({
+  name: 'bullmq_queue_jobs',
+  help: 'Number of BullMQ jobs by queue and state',
+  labelNames: ['queue', 'state'],
+  registers: [register],
+});
+
+const bullmqOldestWaitingGauge = new client.Gauge({
+  name: 'bullmq_queue_oldest_waiting_seconds',
+  help: 'Age in seconds of the oldest waiting job per queue',
+  labelNames: ['queue'],
+  registers: [register],
+});
+
+const bullmqFailedJobsGauge = new client.Gauge({
+  name: 'bullmq_queue_failed_jobs',
+  help: 'Current failed job count per queue',
+  labelNames: ['queue'],
+  registers: [register],
+});
+
+const bullmqWorkersOnlineGauge = new client.Gauge({
+  name: 'bullmq_queue_workers_online',
+  help: 'Number of active BullMQ workers connected per queue',
+  labelNames: ['queue'],
+  registers: [register],
+});
+
+async function refreshQueueMetrics() {
+  try {
+    const { getRegisteredQueues } = require('../jobs/registry');
+    const queues = getRegisteredQueues();
+    const now = Date.now();
+
+    await Promise.all(
+      queues.map(async ({ name, queue }) => {
+        if (!queue) return;
+        try {
+          const [counts, workerCount, waitingJobs] = await Promise.all([
+            queue.getJobCounts('waiting', 'active', 'completed', 'failed', 'delayed', 'paused'),
+            typeof queue.getWorkersCount === 'function' ? queue.getWorkersCount().catch(() => 0) : 0,
+            queue.getJobs(['waiting'], 0, 0, true).catch(() => []),
+          ]);
+
+          for (const [state, val] of Object.entries(counts || {})) {
+            bullmqQueueJobsGauge.set({ queue: name, state }, Number(val || 0));
+          }
+          bullmqFailedJobsGauge.set({ queue: name }, Number(counts?.failed || 0));
+          bullmqWorkersOnlineGauge.set({ queue: name }, Number(workerCount || 0));
+
+          const oldestTs = waitingJobs?.[0]?.timestamp;
+          const oldestAgeSec = oldestTs ? Math.max(0, (now - oldestTs) / 1000) : 0;
+          bullmqOldestWaitingGauge.set({ queue: name }, oldestAgeSec);
+        } catch {
+          // Ignore transient Redis read errors during scrape
+        }
+      })
+    );
+  } catch {
+    // Ignore if registry is not yet initialized
+  }
+}
+
 module.exports = {
   register,
   httpRequestCounter,
   httpRequestDuration,
   httpActiveRequests,
   dbQueryCounter,
+  bullmqQueueJobsGauge,
+  bullmqOldestWaitingGauge,
+  bullmqFailedJobsGauge,
+  bullmqWorkersOnlineGauge,
+  refreshQueueMetrics,
 };

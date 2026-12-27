@@ -20,6 +20,7 @@ const { getPaginationParams, buildPaginationMeta } = require('../utils/paginatio
 const { CACHE_TTL, MAX_PRODUCT_IMAGES } = require('../utils/constants');
 
 const PRODUCT_CACHE_PATTERN = 'cache:/api/v1/products*';
+const CATEGORY_CACHE_PATTERN = 'cache:/api/v1/categories*';
 const getProductEmitter = () => require('../events/product.events');
 
 // ── getAllProducts ────────────────────────────────────────────────────────────
@@ -40,10 +41,10 @@ exports.getAllProducts = asyncHandler(async (req, res) => {
   ]);
 
   const locale       = req.locale || 'en';
-  const currencyCode = req.currency || 'USD';
+  const currencyCode = req.currency || 'INR';
   const currencyInfo =
-    currencyCode !== 'USD'
-      ? await currencyService.getCurrencyInfo(currencyCode)
+    currencyCode !== 'INR'
+      ? await currencyService.getCurrencyInfo(currencyCode).catch(() => null)
       : null;
 
   const transformed = products.map((p) => {
@@ -91,9 +92,11 @@ exports.getProductById = asyncHandler(async (req, res) => {
     .lean();
 
   let formattedProduct = currencyService.localizeDocument(product, req.locale || 'en');
-  if (req.currency && req.currency !== 'USD') {
-    const currencyInfo = await currencyService.getCurrencyInfo(req.currency);
-    formattedProduct = currencyService.attachDisplayCurrency(formattedProduct, currencyInfo);
+  if (req.currency && req.currency !== 'INR') {
+    const currencyInfo = await currencyService.getCurrencyInfo(req.currency).catch(() => null);
+    if (currencyInfo) {
+      formattedProduct = currencyService.attachDisplayCurrency(formattedProduct, currencyInfo);
+    }
   }
 
   successResponse(res, { product: formattedProduct, recentReviews });
@@ -103,12 +106,23 @@ exports.getProductById = asyncHandler(async (req, res) => {
 
 exports.createProduct = asyncHandler(async (req, res) => {
   let images = [];
+  const urlList = Array.isArray(req.body.imageUrls)
+    ? req.body.imageUrls
+        .map((u) => String(u || '').trim())
+        .filter((u) => /^https?:\/\//i.test(u))
+        .map((url) => ({ url, public_id: null }))
+    : [];
+
+  const totalNew = (req.files?.length || 0) + urlList.length;
+  if (totalNew > MAX_PRODUCT_IMAGES) {
+    throw new AppError(`You can upload a maximum of ${MAX_PRODUCT_IMAGES} images.`, 400);
+  }
 
   if (req.files && req.files.length > 0) {
-    if (req.files.length > MAX_PRODUCT_IMAGES) {
-      throw new AppError(`You can upload a maximum of ${MAX_PRODUCT_IMAGES} images.`, 400);
-    }
     images = await uploadService.uploadMultipleImages(req.files, 'ecommerce/products');
+  }
+  if (urlList.length > 0) {
+    images = [...images, ...urlList];
   }
 
   const product = await Product.create({
@@ -117,7 +131,10 @@ exports.createProduct = asyncHandler(async (req, res) => {
     seller: req.user._id,
   });
 
-  await cacheService.flush(PRODUCT_CACHE_PATTERN);
+  await Promise.all([
+    cacheService.flush(PRODUCT_CACHE_PATTERN),
+    cacheService.flush(CATEGORY_CACHE_PATTERN),
+  ]);
 
   createdResponse(res, { product }, 'Product created successfully.');
 });
@@ -129,10 +146,18 @@ exports.updateProduct = asyncHandler(async (req, res) => {
   const product = req.resource || await Product.findById(req.params.id);
   if (!product) throw new AppError('Product not found.', 404);
 
-  // Handle new image uploads
-  if (req.files && req.files.length > 0) {
+  // Handle new image uploads and/or image URLs
+  const urlList = Array.isArray(req.body.imageUrls)
+    ? req.body.imageUrls
+        .map((u) => String(u || '').trim())
+        .filter((u) => /^https?:\/\//i.test(u))
+        .map((url) => ({ url, public_id: null }))
+    : [];
+
+  const fileCount = req.files?.length || 0;
+  if (fileCount + urlList.length > 0) {
     const currentCount = product.images.length;
-    const newCount     = req.files.length;
+    const newCount     = fileCount + urlList.length;
 
     if (currentCount + newCount > MAX_PRODUCT_IMAGES) {
       throw new AppError(
@@ -141,19 +166,23 @@ exports.updateProduct = asyncHandler(async (req, res) => {
       );
     }
 
-    const newImages = await uploadService.uploadMultipleImages(req.files, 'ecommerce/products');
-    product.images  = [...product.images, ...newImages];
+    const uploadedImages =
+      fileCount > 0 ? await uploadService.uploadMultipleImages(req.files, 'ecommerce/products') : [];
+    product.images = [...product.images, ...uploadedImages, ...urlList];
   }
 
-  // Handle explicit image removals (array of public_ids from client)
+  // Handle explicit image removals (array of public_ids or URLs from client)
   if (req.body.removeImages && Array.isArray(req.body.removeImages)) {
     const toRemove = req.body.removeImages;
+    const cloudinaryIds = toRemove.filter((id) => id && !/^https?:\/\//i.test(id));
 
     // Delete from Cloudinary (non-blocking)
-    uploadService.deleteMultipleImages(toRemove).catch(() => {});
+    if (cloudinaryIds.length > 0) {
+      uploadService.deleteMultipleImages(cloudinaryIds).catch(() => {});
+    }
 
     product.images = product.images.filter(
-      (img) => !toRemove.includes(img.public_id)
+      (img) => !toRemove.includes(img.public_id) && !toRemove.includes(img.url)
     );
 
     delete req.body.removeImages; // don't let it overwrite the computed images array
@@ -180,7 +209,10 @@ exports.updateProduct = asyncHandler(async (req, res) => {
   });
 
   await product.save();
-  await cacheService.flush(PRODUCT_CACHE_PATTERN);
+  await Promise.all([
+    cacheService.flush(PRODUCT_CACHE_PATTERN),
+    cacheService.flush(CATEGORY_CACHE_PATTERN),
+  ]);
 
   // Emit domain events for back-in-stock and price-drop alerts
   const emitter = getProductEmitter();
@@ -233,7 +265,10 @@ exports.deleteProduct = asyncHandler(async (req, res) => {
     product.deleteOne(),
   ]);
 
-  await cacheService.flush(PRODUCT_CACHE_PATTERN);
+  await Promise.all([
+    cacheService.flush(PRODUCT_CACHE_PATTERN),
+    cacheService.flush(CATEGORY_CACHE_PATTERN),
+  ]);
 
   successResponse(res, null, 'Product deleted successfully.');
 });

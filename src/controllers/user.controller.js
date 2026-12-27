@@ -52,6 +52,11 @@ exports.updateMe = asyncHandler(async (req, res) => {
     }
 
     updates.avatar = newAvatar;
+  } else if (req.body.avatarUrl && /^https?:\/\//i.test(String(req.body.avatarUrl).trim())) {
+    if (req.user.avatar?.public_id) {
+      await uploadService.deleteImage(req.user.avatar.public_id).catch(() => {});
+    }
+    updates.avatar = { url: String(req.body.avatarUrl).trim(), public_id: null };
   }
 
   const user = await User.findByIdAndUpdate(

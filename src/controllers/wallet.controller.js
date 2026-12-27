@@ -60,7 +60,7 @@ exports.createTopupIntent = asyncHandler(async (req, res) => {
 
   const { clientSecret, paymentIntentId } = await paymentService.createPaymentIntent(
     amount,
-    wallet.currency || 'usd',
+    wallet.currency || 'inr',
     {
       purpose:        'wallet_topup',
       userId:         req.user._id.toString(),
@@ -76,7 +76,7 @@ exports.createTopupIntent = asyncHandler(async (req, res) => {
       clientSecret,
       paymentIntentId,
       amount,
-      currency: wallet.currency || 'usd',
+      currency: wallet.currency || 'inr',
     },
     'Wallet top-up payment intent created.'
   );

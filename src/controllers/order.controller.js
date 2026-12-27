@@ -627,18 +627,20 @@ exports.getShippingQuote = asyncHandler(async (req, res) => {
   const estimatedDays = orderService.estimateShippingDays(shippingMethod, shippingAddress);
 
   let displayTotals = null;
-  if (req.currency && req.currency !== 'USD') {
-    const cur = await currencyService.getCurrencyInfo(req.currency);
-    displayTotals = {
-      currency:       cur.code,
-      symbol:         cur.symbol,
-      exchangeRate:   cur.rate,
-      itemsPrice:     currencyService.roundForCurrency(totals.itemsPrice * cur.rate, cur.code),
-      shippingPrice:  currencyService.roundForCurrency(totals.shippingPrice * cur.rate, cur.code),
-      taxPrice:       currencyService.roundForCurrency(totals.taxPrice * cur.rate, cur.code),
-      discountAmount: currencyService.roundForCurrency(totals.discountAmount * cur.rate, cur.code),
-      totalPrice:     currencyService.roundForCurrency(payableTotal * cur.rate, cur.code),
-    };
+  if (req.currency && req.currency !== 'INR') {
+    const cur = await currencyService.getCurrencyInfo(req.currency).catch(() => null);
+    if (cur) {
+      displayTotals = {
+        currency:       cur.code,
+        symbol:         cur.symbol,
+        exchangeRate:   cur.rate,
+        itemsPrice:     currencyService.roundForCurrency(totals.itemsPrice * cur.rate, cur.code),
+        shippingPrice:  currencyService.roundForCurrency(totals.shippingPrice * cur.rate, cur.code),
+        taxPrice:       currencyService.roundForCurrency(totals.taxPrice * cur.rate, cur.code),
+        discountAmount: currencyService.roundForCurrency(totals.discountAmount * cur.rate, cur.code),
+        totalPrice:     currencyService.roundForCurrency(payableTotal * cur.rate, cur.code),
+      };
+    }
   }
 
   successResponse(res, {

@@ -11,7 +11,7 @@
 
 const mongoose = require('mongoose');
 const { redisClient } = require('../config/redis');
-const { register } = require('../config/metrics');
+const { register, refreshQueueMetrics } = require('../config/metrics');
 const logger = require('../utils/logger');
 
 /**
@@ -97,6 +97,34 @@ exports.getReadiness = async (req, res) => {
     }
   }
 
+  // 3. Queue health (informational — single failed job does not fail readiness)
+  try {
+    const { getRegisteredQueues } = require('../jobs/registry');
+    const registered = getRegisteredQueues();
+    let workersOnline = 0;
+    let dlqSize = 0;
+
+    await Promise.all(
+      registered.map(async ({ name, queue }) => {
+        if (!queue) return;
+        if (name === 'dead-letter-queue') {
+          const dlqCounts = await queue.getJobCounts('waiting', 'active', 'failed', 'delayed').catch(() => ({}));
+          dlqSize = Object.values(dlqCounts).reduce((a, b) => a + Number(b || 0), 0);
+        } else if (typeof queue.getWorkersCount === 'function') {
+          workersOnline += await queue.getWorkersCount().catch(() => 0);
+        }
+      })
+    );
+
+    checks.queues = {
+      status: checks.redis.status === 'up' ? 'up' : 'degraded',
+      workersOnline,
+      dlqSize,
+    };
+  } catch (err) {
+    checks.queues = { status: 'degraded', error: err.message };
+  }
+
   const statusCode = isReady ? 200 : 503;
 
   res.status(statusCode).json({
@@ -113,6 +141,7 @@ exports.getReadiness = async (req, res) => {
  */
 exports.getMetrics = async (req, res) => {
   try {
+    await refreshQueueMetrics();
     res.set('Content-Type', register.contentType);
     const metrics = await register.metrics();
     res.end(metrics);

@@ -7,7 +7,7 @@
  * PDF-1.4 document with zero external native dependencies.
  */
 
-const formatMoney = (n) => `$${Number(n || 0).toFixed(2)}`;
+const formatMoney = (n) => `₹${Number(n || 0).toFixed(2)}`;
 
 function escapePdfText(str) {
   return String(str || '')

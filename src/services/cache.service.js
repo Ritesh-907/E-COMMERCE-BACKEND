@@ -162,6 +162,16 @@ async function flush(pattern) {
  *   )
  */
 async function remember(key, ttlSeconds, fetchFn) {
+  const bypassDynamicCache =
+    process.env.ENABLE_RESPONSE_CACHE !== 'true' &&
+    (key.startsWith('categories:') ||
+      key.startsWith('analytics:') ||
+      key.startsWith('discovery:'));
+
+  if (bypassDynamicCache) {
+    return fetchFn();
+  }
+
   const cached = await get(key);
   if (cached !== null) return cached;
 

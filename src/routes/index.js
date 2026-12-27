@@ -57,6 +57,8 @@ const currencyRouter     = require('./currency.routes');
 const taxRouter          = require('./tax.routes');
 const ticketRouter       = require('./ticket.routes');
 const storeAccountRouter = require('./storeAccount.routes');
+const queueRouter        = require('./queue.routes');
+const geoRouter          = require('./geo.routes');
 
 const logger = require('../utils/logger');
 
@@ -99,5 +101,7 @@ router.use('/currencies',    currencyRouter);
 router.use('/tax-rules',     taxRouter);
 router.use('/tickets',       ticketRouter);
 router.use('/store-accounts', storeAccountRouter);
+router.use('/queues',         queueRouter);
+router.use('/geo',            geoRouter);
 
 module.exports = router;

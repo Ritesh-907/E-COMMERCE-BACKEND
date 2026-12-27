@@ -11,19 +11,19 @@
 const { createBullBoard } = require("@bull-board/api");
 const { BullMQAdapter } = require("@bull-board/api/bullMQAdapter");
 const { ExpressAdapter } = require("@bull-board/express");
-const { emailQueue } = require("../jobs/email.job");
-const { webhookQueue } = require("../jobs/webhook.job");
+const { getRegisteredQueues } = require("../jobs/registry");
 const { protect } = require("../middleware/auth.middleware");
 const { authorize } = require("../middleware/authorize.middleware");
 const { requireMfa } = require("../middleware/mfa.middleware");
+const { consumeTicket } = require("../services/boardTicket.service");
 
 function setupBullBoard(app) {
   if (process.env.NODE_ENV === "test") {
     return;
   }
-  const queues = [];
-  if (emailQueue) queues.push(new BullMQAdapter(emailQueue));
-  if (webhookQueue) queues.push(new BullMQAdapter(webhookQueue));
+  const queues = getRegisteredQueues()
+    .filter((entry) => Boolean(entry.queue))
+    .map((entry) => new BullMQAdapter(entry.queue));
 
   if (queues.length === 0) {
     return;
@@ -37,15 +37,24 @@ function setupBullBoard(app) {
     serverAdapter,
   });
 
-  // Support ?token=<JWT> in browser address bar and persist as cookie for SPA assets
-  app.use("/admin/queues", (req, res, next) => {
-    if (req.query.token) {
-      res.cookie("accessToken", req.query.token, {
-        httpOnly: true,
-        sameSite: "lax",
-        maxAge: 24 * 60 * 60 * 1000,
-      });
-      req.headers.authorization = `Bearer ${req.query.token}`;
+  // Exchange one-time 60s ticket (?ticket=...) for an httpOnly cookie scoped to /admin/queues
+  app.use("/admin/queues", async (req, res, next) => {
+    res.setHeader("X-Frame-Options", "SAMEORIGIN");
+    if (req.query.ticket) {
+      try {
+        const ticketData = await consumeTicket(String(req.query.ticket));
+        if (ticketData?.accessToken) {
+          res.cookie("accessToken", ticketData.accessToken, {
+            httpOnly: true,
+            sameSite: "lax",
+            path: "/admin/queues",
+            maxAge: 60 * 60 * 1000,
+          });
+          req.headers.authorization = `Bearer ${ticketData.accessToken}`;
+        }
+      } catch {
+        // Fall through to standard auth guard
+      }
     }
     next();
   });

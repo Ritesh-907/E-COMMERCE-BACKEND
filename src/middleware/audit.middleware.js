@@ -17,6 +17,7 @@
  */
 
 const logger = require('../utils/logger');
+const { summarizeGeo } = require('../services/geo.service');
 
 // ── Sensitive fields that must NEVER appear in audit logs ─────────────────────
 const REDACTED_BODY_FIELDS = new Set([
@@ -58,6 +59,7 @@ function sanitiseBody(body) {
 const auditLog = (action) => (req, res, next) => {
   res.on('finish', () => {
     try {
+      const geoSummary = summarizeGeo(req.geo);
       const entry = {
         action,
         userId:     req.user?._id?.toString()  || null,
@@ -65,6 +67,7 @@ const auditLog = (action) => (req, res, next) => {
         userEmail:  req.user?.email            || null, // helpful in admin audits
         ip:         req.ip || req.headers['x-forwarded-for'] || 'unknown',
         userAgent:  req.headers['user-agent']  || 'unknown',
+        ...(geoSummary && { geo: geoSummary }),
         method:     req.method,
         path:       req.originalUrl,
         statusCode: res.statusCode,
@@ -100,6 +103,7 @@ const auditLog = (action) => (req, res, next) => {
         metadata: {
           ...(entry.body && { body: entry.body }),
           ...(entry.params && { params: entry.params }),
+          ...(geoSummary && { geo: geoSummary }),
         },
       }).catch((dbErr) => {
         logger.warn('Failed to persist audit log entry to MongoDB', { action, error: dbErr.message });

@@ -15,6 +15,7 @@ const paymentService = require("../services/payment.service");
 const walletService = require("../services/wallet.service");
 const marketplaceService = require("../services/marketplace.service");
 const { WALLET_TX_SOURCE } = require("../utils/enums");
+const { addStripeWebhookJob } = require("../jobs/stripeWebhook.job");
 const asyncHandler = require("../utils/asyncHandler");
 const AppError = require("../utils/AppError");
 const { successResponse } = require("../utils/response");
@@ -46,7 +47,7 @@ exports.createPaymentIntent = asyncHandler(async (req, res) => {
   }
 
   const { clientSecret, paymentIntentId } =
-    await paymentService.createPaymentIntent(order.totalPrice, "usd", {
+    await paymentService.createPaymentIntent(order.totalPrice, "inr", {
       orderId: order._id.toString(),
       userId: req.user._id.toString(),
       orderNum: order.orderNumber,
@@ -85,109 +86,15 @@ exports.handleWebhook = async (req, res) => {
 
   logger.info("Stripe webhook received", { type: event.type, id: event.id });
 
-  // Respond immediately — process asynchronously to avoid Stripe timeout
+  // Respond immediately — process asynchronously via BullMQ (with setImmediate fallback)
   res.status(200).json({ received: true });
 
-  // ── Process event (non-blocking) ───────────────────────────────────────────
-  setImmediate(async () => {
-    try {
-      // console.log("ritu", event);
-      const data = event.data.object;
-      // console.log("ritesh", data);
-      const meta = data.metadata || {};
-      const orderId = meta.orderId;
-
-      switch (event.type) {
-        case "payment_intent.succeeded": {
-          // Handle wallet top-up PaymentIntents separately from order checkout
-          if (meta.purpose === "wallet_topup" && meta.userId) {
-            const topupAmount = (data.amount_received || data.amount || 0) / 100;
-            if (topupAmount > 0) {
-              await walletService.creditWallet({
-                userId: meta.userId,
-                amount: topupAmount,
-                source: WALLET_TX_SOURCE.TOPUP,
-                description: "Wallet top-up via Stripe",
-                referenceId: data.id,
-              });
-              logger.info("Wallet credited via Stripe webhook", {
-                userId: meta.userId,
-                amount: topupAmount,
-                paymentIntentId: data.id,
-              });
-            }
-            break;
-          }
-
-          if (!orderId) break;
-
-          const order = await Order.findByIdAndUpdate(
-            orderId,
-            {
-              isPaid: true,
-              paidAt: new Date(),
-              paymentStatus: "paid",
-              orderStatus: "processing", // auto-advance from pending
-              paymentResult: {
-                id: data.id,
-                status: data.status,
-                update_time: new Date().toISOString(),
-                email_address: meta.email_address || "",
-              },
-            },
-            { new: true },
-          );
-
-          if (order) {
-            await marketplaceService.syncSubOrdersOnOrderPaid(order._id);
-            getOrderEmitter().emit("order.paid", { order });
-            logger.info("Order marked as paid via webhook", { orderId });
-          }
-          break;
-        }
-
-        case "payment_intent.payment_failed": {
-          if (!orderId) break;
-          await Order.findByIdAndUpdate(orderId, { paymentStatus: "failed" });
-          logger.warn("Payment failed", {
-            orderId,
-            reason: data.last_payment_error?.message,
-          });
-          break;
-        }
-
-        case "charge.refunded": {
-          // charge.refunded carries the payment_intent ID, not orderId directly
-          const paymentIntentId = data.payment_intent;
-          if (!paymentIntentId) break;
-
-          const order = await Order.findOneAndUpdate(
-            { "paymentResult.id": paymentIntentId },
-            { paymentStatus: "refunded" },
-            { new: true },
-          );
-
-          if (order) {
-            logger.info("Order marked as refunded via webhook", {
-              orderId: order._id,
-            });
-          }
-          break;
-        }
-
-        default:
-          // Unhandled event types — log and ignore
-          logger.debug("Unhandled Stripe event type", { type: event.type });
-      }
-    } catch (err) {
-      // Log processing error but do NOT re-respond (already sent 200)
-      logger.error("Stripe webhook processing error", {
-        eventType: event.type,
-        eventId: event.id,
-        error: err.message,
-        stack: err.stack,
-      });
-    }
+  addStripeWebhookJob(event).catch((err) => {
+    logger.error("Failed to enqueue Stripe webhook event", {
+      eventType: event.type,
+      eventId: event.id,
+      error: err.message,
+    });
   });
 };
 

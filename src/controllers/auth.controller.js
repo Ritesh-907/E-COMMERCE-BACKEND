@@ -11,7 +11,7 @@ const crypto = require("crypto");
 const User = require("../models/User");
 const RefreshToken = require("../models/RefreshToken");
 const authService = require("../services/auth.service");
-const emailService = require("../services/email.service");
+const { addEmailJob } = require("../jobs/email.job");
 const asyncHandler = require("../utils/asyncHandler");
 const AppError = require("../utils/AppError");
 const { successResponse, createdResponse } = require("../utils/response");
@@ -67,8 +67,8 @@ async function sendTokenResponse(user, statusCode, req, res) {
 // ── Helper: send verification email (non-blocking) ───────────────────────────
 
 function dispatchVerificationEmail(user, rawToken) {
-  emailService.sendVerificationEmail(user, rawToken).catch((err) => {
-    logger.error("Failed to send verification email", {
+  addEmailJob("verification", user.email, { user, token: rawToken }).catch((err) => {
+    logger.error("Failed to enqueue verification email", {
       userId: user._id,
       error: err.message,
     });
@@ -280,8 +280,8 @@ exports.forgotPassword = asyncHandler(async (req, res) => {
     const rawToken = user.getPasswordResetToken();
     await user.save({ validateBeforeSave: false });
 
-    emailService.sendPasswordResetEmail(user, rawToken).catch((err) => {
-      logger.error("Failed to send password reset email", {
+    addEmailJob("passwordReset", user.email, { user, token: rawToken }).catch((err) => {
+      logger.error("Failed to enqueue password reset email", {
         userId: user._id,
         error: err.message,
       });
@@ -346,7 +346,7 @@ exports.verifyEmail = asyncHandler(async (req, res) => {
   user.emailVerifyExpire = undefined;
   await user.save({ validateBeforeSave: false });
 
-  emailService.sendWelcomeEmail(user).catch(() => {}); // non-critical
+  addEmailJob("welcome", user.email, { user }).catch(() => {}); // non-critical
 
   logger.info("Email verified", { userId: user._id });
   successResponse(

@@ -49,10 +49,12 @@ const { initSocket } = require('./sockets/index');
 // ── Background jobs ───────────────────────────────────────────────────────────
 const { initCleanupJobs }       = require('./jobs/cleanup.job');
 const { initInventoryJobs }     = require('./jobs/inventory.job');
-const { initAnalyticsJobs }     = require('./jobs/analytics.job');
-const { initEmailJob }          = require('./jobs/email.job');
+const { initAnalyticsJobs, refreshAnalyticsCache } = require('./jobs/analytics.job');
 const { initAbandonedCartJob }  = require('./jobs/abandonedCart.job');
 const { initSubscriptionJob }   = require('./jobs/subscription.job');
+const { initBullMQSchedulers }  = require('./jobs/scheduler.job');
+const { startQueueWorkers, closeAllQueuesAndWorkers } = require('./jobs/registry');
+const { initQueueEvents, closeQueueEvents } = require('./jobs/events');
 const eventBus              = require('./events/eventBus');
 const { registerRelayForgeListeners } = require('./events/relayforge.listener');
 
@@ -111,13 +113,25 @@ async function bootstrap() {
   // In test mode skip all cron jobs to keep the process clean.
   if (NODE_ENV !== 'test') {
     registerRelayForgeListeners(); // Forward domain events to RelayForge when configured
-    initEmailJob();       // BullMQ Email worker
-    eventBus.initRedisPubSub(); // Cross-instance distributed event bus
-    initCleanupJobs();    // Daily: expired tokens, old notifications, abandoned orders
-    initInventoryJobs();  // Daily: low-stock alerts to admins
-    initAnalyticsJobs();  // Hourly: pre-compute dashboard stats into Redis
-    initAbandonedCartJob(); // Every 30 min: abandoned cart recovery reminders
-    initSubscriptionJob();  // Hourly: recurring auto-reorder subscriptions
+    startQueueWorkers();           // BullMQ Email, Webhook, Stripe, Bulk, Notification workers
+    initQueueEvents();             // BullMQ QueueEvents -> Socket.IO admin:queues + alerts
+    eventBus.initRedisPubSub();    // Cross-instance distributed event bus
+
+    const useBullMQSchedulers = process.env.USE_BULLMQ_SCHEDULERS !== 'false';
+    if (useBullMQSchedulers) {
+      await initBullMQSchedulers();
+      setImmediate(() => {
+        refreshAnalyticsCache().catch((err) => {
+          logger.error('Initial analytics cache warm-up failed', { error: err.message });
+        });
+      });
+    } else {
+      initCleanupJobs();    // Daily: expired tokens, old notifications, abandoned orders
+      initInventoryJobs();  // Daily: low-stock alerts to admins
+      initAnalyticsJobs();  // Hourly: pre-compute dashboard stats into Redis
+      initAbandonedCartJob(); // Every 30 min: abandoned cart recovery reminders
+      initSubscriptionJob();  // Hourly: recurring auto-reorder subscriptions
+    }
   }
 }
 
@@ -129,6 +143,14 @@ async function shutdown(signal) {
   // Stop accepting new connections; let in-flight requests finish.
   server.close(async () => {
     logger.info('HTTP server closed');
+
+    try {
+      await closeQueueEvents();
+      await closeAllQueuesAndWorkers();
+      logger.info('BullMQ workers and queues closed');
+    } catch (err) {
+      logger.error('Error closing BullMQ workers/queues', { error: err.message });
+    }
 
     try {
       if (mongooseConnection) {

@@ -2213,3 +2213,73 @@ paths:
       responses:
         "200":
           description: Cohort retention metrics
+
+  /queues:
+    get:
+      tags: [Queues]
+      summary: Admin — list all BullMQ queues with counts, workers, throughput, and failure rate
+      responses:
+        "200":
+          description: Queue summaries
+  /queues/{queueName}:
+    get:
+      tags: [Queues]
+      summary: Admin — single BullMQ queue summary
+      responses:
+        "200":
+          description: Queue summary
+  /queues/{queueName}/jobs:
+    get:
+      tags: [Queues]
+      summary: Admin — list paginated BullMQ jobs (secrets redacted)
+      responses:
+        "200":
+          description: Paginated jobs
+  /queues/{queueName}/jobs/{jobId}:
+    get:
+      tags: [Queues]
+      summary: Admin — full BullMQ job detail, logs, and stacktrace
+      responses:
+        "200":
+          description: Job detail
+    delete:
+      tags: [Queues]
+      summary: Super-admin — remove job (requires confirm=true)
+      responses:
+        "200":
+          description: Job removed
+  /queues/{queueName}/pause:
+    post:
+      tags: [Queues]
+      summary: Admin — pause queue processing
+      responses:
+        "200":
+          description: Queue paused
+  /queues/{queueName}/resume:
+    post:
+      tags: [Queues]
+      summary: Admin — resume queue processing
+      responses:
+        "200":
+          description: Queue resumed
+  /queues/{queueName}/drain:
+    post:
+      tags: [Queues]
+      summary: Super-admin — drain waiting/delayed jobs (requires confirm=true)
+      responses:
+        "200":
+          description: Queue drained
+  /queues/{queueName}/clean:
+    post:
+      tags: [Queues]
+      summary: Super-admin — clean failed/completed jobs (requires confirm=true)
+      responses:
+        "200":
+          description: Queue cleaned
+  /queues/board-session:
+    post:
+      tags: [Queues]
+      summary: Admin — issue a one-time 60s ticket for Bull Board (/admin/queues)
+      responses:
+        "201":
+          description: Ticket issued

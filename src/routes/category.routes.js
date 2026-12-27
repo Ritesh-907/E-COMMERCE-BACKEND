@@ -12,7 +12,6 @@ const categoryController = require('../controllers/category.controller');
 const { protect }        = require('../middleware/auth.middleware');
 const { authorize }      = require('../middleware/authorize.middleware');
 const { uploadSingle }   = require('../middleware/upload.middleware');
-const { cache }          = require('../middleware/cache.middleware');
 
 const router = express.Router();
 
@@ -20,8 +19,8 @@ const router = express.Router();
 
 // GET /api/v1/categories
 // ?format=tree returns nested structure; default is flat list
-// Cached for 1 hour — categories change rarely
-router.get('/', cache(3600), categoryController.getAllCategories);
+// Categories list is cached in category.controller.js while product counts stay live
+router.get('/', categoryController.getAllCategories);
 
 // GET /api/v1/categories/:id  (accepts both ObjectId and slug)
 router.get('/:id', categoryController.getCategoryById);

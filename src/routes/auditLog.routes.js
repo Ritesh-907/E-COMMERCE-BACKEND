@@ -17,6 +17,8 @@ const router = express.Router();
 router.use(protect, authorize('admin', 'super-admin'));
 
 router.get('/', auditLogController.getAuditLogs);
+router.get('/export', auditLogController.exportAuditLogs);
+router.delete('/', auditLogController.clearAuditLogs);
 router.get('/:id', auditLogController.getAuditLogById);
 
 module.exports = router;
