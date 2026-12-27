@@ -36,6 +36,7 @@ function getBullMQConnectionOptions() {
       tls: rawUrl.startsWith('rediss://') ? { servername: parsed.hostname } : undefined,
       maxRetriesPerRequest: null,
       enableReadyCheck: false,
+      retryStrategy: (times) => Math.min(times * 1_000, 30_000),
     };
   } catch (err) {
     logger.warn('Failed to parse BULLMQ_REDIS_URL/REDIS_URL, using localhost fallback', {

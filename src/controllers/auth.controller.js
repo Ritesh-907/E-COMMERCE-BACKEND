@@ -128,7 +128,7 @@ exports.register = asyncHandler(async (req, res) => {
     null,
     "Registration successful. Please check your email to verify your account.",
   );
-});
+  });
 
 // ── resendVerification ────────────────────────────────────────────────────────
 
@@ -250,7 +250,7 @@ exports.refreshToken = asyncHandler(async (req, res) => {
 
 // ── logout ────────────────────────────────────────────────────────────────────
 
-exports.  logout = asyncHandler(async (req, res) => {
+exports.logout = asyncHandler(async (req, res) => {
   const token = req.cookies?.refreshToken;
 
   if (token) {
